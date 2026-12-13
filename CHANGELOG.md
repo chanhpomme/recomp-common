@@ -5,6 +5,12 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: messages from the maintainer** (`messages.h`, `LAUNCHER_MESSAGES_URL`, `tools/message.py`): a word to the
+  players of every port, or of some ports, systems or older versions only, in a strip like the new version's, with an
+  optional link. Dismiss closes it until the launcher is next opened; with "Do not show again" ticked, for good, that
+  message alone. Read from one file on this repository's `messages` branch when the launcher opens (the updates' switch
+  turns both off), so a message needs no release. Ports of other maintainers show none unless they name a file of their own.
+
 - **Launcher (Windows): no console window behind the game**: a game built as a console program (Soulcalibur II) opened
   an empty console window, and closing that ended the game, which the launcher then called a crash ("stopped with code
   -1073741510"). The window no longer opens, and a game ended from outside that way counts as quit.

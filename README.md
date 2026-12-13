@@ -102,6 +102,12 @@ download (a build) is only told of the new version. Downloads go through the sys
 its `tar` (`ditto` on macOS). On Windows the launcher makes curl's requests itself, with WinHTTP
 (`src/winhttp_curl.h`), instead of starting a hidden `curl.exe`, which antivirus programs take for a downloader.
 
+**Messages** (with updates; `launcher/src/messages.h`): a word from the maintainer to the players, in a strip like a new
+version's, which each player dismisses until the launcher is next opened or for good. `tools/message.py add --title …
+--text …` publishes one to every port at once, or to the ports, systems or older versions it names, with no release:
+they are one file on this repository's `messages` branch. A port of another maintainer's shows none of these; it can
+name its own file with `LAUNCHER_MESSAGES_URL`.
+
 **Android** (`launcher.cmake` with the NDK): the launcher is a library (`lib<exe>-launcher.so`) that the port's
 activity, an SDL activity, loads, and so is each game (`lib<exe>.so`), which runs in a process of its own. What the
 launcher does elsewhere with programs it asks of its activity instead, through JNI: `startGame` and `gameResult`

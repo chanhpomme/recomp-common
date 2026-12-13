@@ -7,7 +7,7 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Isrc
 B := build
 
 .PHONY: test example launcher launcher-no-updates launcher-shots audit clean
-test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/online_test $(B)/covers_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test $(B)/scene_page_test $(B)/scene_page_test20
+test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/messages_test $(B)/online_test $(B)/covers_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test $(B)/scene_page_test $(B)/scene_page_test20
 	@$(B)/menu_test
 	@$(B)/menu_tabs_test
 	@$(B)/i18n_test
@@ -17,6 +17,7 @@ test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/setting
 	@$(B)/folders_test
 	@$(B)/proxy_test
 	@$(B)/update_test
+	@$(B)/messages_test
 	@$(B)/online_test
 	@$(B)/covers_test
 	@$(B)/layout_test
@@ -195,9 +196,14 @@ $(B)/own_shaders_test20: tests/own_shaders_test.cpp src/own_shaders.h src/folder
 	$(CXX) $(CXXFLAGS) -std=c++20 tests/own_shaders_test.cpp src/settings.cpp -o $@
 
 # The launcher's updates (launcher/src/update.h; needs curl and tar, or ditto, to run)
-$(B)/update_test: tests/update_test.cpp launcher/src/update.cpp launcher/src/update.h launcher/src/run_program.cpp launcher/src/run_program.h
+$(B)/update_test: tests/update_test.cpp launcher/src/update.cpp launcher/src/update.h launcher/src/json.h launcher/src/run_program.cpp launcher/src/run_program.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -Ilauncher/src -fsanitize=address,undefined tests/update_test.cpp launcher/src/update.cpp launcher/src/run_program.cpp -o $@
+
+# The maintainer's messages (launcher/src/messages.h; needs curl to run)
+$(B)/messages_test: tests/messages_test.cpp launcher/src/messages.cpp launcher/src/messages.h launcher/src/json.h launcher/src/update.cpp launcher/src/update.h launcher/src/run_program.cpp launcher/src/run_program.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) -Ilauncher/src -fsanitize=address,undefined tests/messages_test.cpp launcher/src/messages.cpp launcher/src/update.cpp launcher/src/run_program.cpp -o $@
 
 # A host with no game: build/shot OUT.ppm [KEYS] [WIDTHxHEIGHT] (examples/shot.cpp)
 example: $(B)/shot
