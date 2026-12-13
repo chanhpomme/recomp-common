@@ -326,6 +326,12 @@ free_play = 0            ; a feature's own value wins over the preset: 0, 1, or 
 
 With every feature off (the `pure` preset, or no file) a game must run exactly as the original.
 
+## A game's covers beside its picture
+
+`game_covers.h` (namespace `recomp::covers`, header only) is for a collection's games that show their cover beside the
+picture: `Given()` lists the cover files the launcher told the game of (`RECOMP_COVERS`), the one the Library shows
+first. None when the game was started on its own or no cover was downloaded; the game never downloads one.
+
 ## The player's own shader presets
 
 `own_shaders.h` (namespace `recomp::shaders`, header only) is for a port whose Shader feature draws through RetroArch's

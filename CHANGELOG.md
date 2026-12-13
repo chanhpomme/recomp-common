@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Covers for the games themselves** (`src/game_covers.h`, `recomp::covers`): the launcher tells each game it starts
+  which covers it has (`RECOMP_COVERS`: the player's own, or the one chosen and then the other downloaded ones; a mod
+  or a version its game's), so a port can show them beside the picture, as its Side art. `Given()` is the files that are
+  there, the one the Library shows first; `Halve` makes a picture half as large, for one shown much smaller than it is.
+  A port without it changes nothing.
 - **Launcher: messages from the maintainer** (`messages.h`, `LAUNCHER_MESSAGES_URL`, `tools/message.py`): a word to the
   players of every port, or of some ports, systems or older versions only, in a strip like the new version's, with an
   optional link. Dismiss closes it until the launcher is next opened; with "Do not show again" ticked, for good, that

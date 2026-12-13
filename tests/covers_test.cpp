@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 Tommy McLeroy. Part of recomp-common: https://github.com/tmcleroy/recomp-common
 #include "../launcher/src/covers.cpp"
+#include "game_covers.h"
 #include <cassert>
 #include <iostream>
 
@@ -36,6 +37,32 @@ int main() {
     assert(names.size() == 3 && names[0] == "Final Fight (World)" && names[1] == "Final Fight (Japan)" && names[2] == "Final Fight (USA)");
     assert(launcher::cover_names("One").size() == 1 && launcher::cover_names("").empty());
     std::cout << "ok: several covers, the one chosen shown\n";
+    // (what the game is told of: the player's own alone; else the one chosen, then the others that are there, round)
+    assert(launcher::game_covers(dir, "sf2", 2, 4) == std::vector<std::filesystem::path>{dir / "sf2.png"});
+    std::filesystem::remove(dir / "sf2.png");
+    const std::filesystem::path first = launcher::downloaded_cover(dir, "sf2"), third = launcher::downloaded_cover(dir, "sf2", 2);
+    assert((launcher::game_covers(dir, "sf2", 2, 4) == std::vector<std::filesystem::path>{third, first}));
+    assert((launcher::game_covers(dir, "sf2", -1, 4) == std::vector<std::filesystem::path>{first, third}));
+    assert((launcher::game_covers(dir, "sf2", 9, 3) == std::vector<std::filesystem::path>{first, third}));
+    assert(launcher::game_covers(dir, "sf2", 0, 0).empty() && launcher::game_covers(dir, "none", 0, 2).empty());
+    // (and as the game reads it: those still there, a name with spaces and letters of no ASCII whole)
+    const std::filesystem::path other = dir / std::filesystem::u8path("Pok\xC3\xA9 (World).png");
+    std::ofstream(other) << "x";
+    setenv(recomp::covers::kEnvironment, recomp::covers::Listed({third, dir / "gone.png", other}).c_str(), 1);
+    assert((recomp::covers::Given() == std::vector<std::filesystem::path>{third, other}));
+    setenv(recomp::covers::kEnvironment, recomp::covers::Listed({}).c_str(), 1);
+    assert(recomp::covers::Given().empty());
+    unsetenv(recomp::covers::kEnvironment);
+    assert(recomp::covers::Given().empty());
+    std::cout << "ok: the covers a game is told of\n";
+    // (half as large: each pixel the mean of four, an odd last column and row left out; one pixel wide, as it is)
+    std::vector<uint32_t> pixels = {0xFF000000, 0xFF000004, 9, 0xFF000008, 0xFF00000C, 9, 9, 9, 9};
+    int w = 3, h = 3;
+    recomp::covers::Halve(pixels, w, h);
+    assert(w == 1 && h == 1 && pixels.size() == 1 && pixels[0] == 0xFF000006);
+    recomp::covers::Halve(pixels, w, h);
+    assert(w == 1 && h == 1 && pixels.size() == 1);
+    std::cout << "ok: a cover made half as large\n";
     // (a download: a PNG kept, anything else not, and a missing one said apart; file:// as curl takes it)
     const char png[] = "\x89PNG\r\n\x1a\nrest";
     std::ofstream(dir / "a.png", std::ios::binary).write(png, sizeof png - 1);
