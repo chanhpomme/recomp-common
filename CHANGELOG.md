@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: Controllers > Set for lists a game's versions and mods too**: only the main games were there, so a version
+  (Guwange Blue Label in spelunkomp) always had every game's autofire, with no way to turn it off for it alone.
 - **Covers for the games themselves** (`src/game_covers.h`, `recomp::covers`): the launcher tells each game it starts
   which covers it has (`RECOMP_COVERS`: the player's own, or the one chosen and then the other downloaded ones; a mod
   or a version its game's), so a port can show them beside the picture, as its Side art. `Given()` is the files that are
