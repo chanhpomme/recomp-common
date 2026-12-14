@@ -120,7 +120,7 @@ $(B)/curl_args_test: tests/curl_args_test.cpp launcher/src/winhttp_curl.h
 
 # The standard layout (menu_layout.h)
 # Covers: SteamGridDB's answers read, the cover chosen (launcher/src/covers.cpp)
-$(B)/covers_test: tests/covers_test.cpp launcher/src/covers.cpp launcher/src/covers.h launcher/src/run_program.cpp
+$(B)/covers_test: tests/covers_test.cpp src/game_covers.h launcher/src/covers.cpp launcher/src/covers.h launcher/src/run_program.cpp
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/covers_test.cpp launcher/src/run_program.cpp -o $@
 $(B)/layout_test: tests/layout_test.cpp src/menu_layout.h src/menu.cpp src/menu.h
