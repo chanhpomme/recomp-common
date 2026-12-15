@@ -412,6 +412,11 @@ trigger by SDL's name, or `none`. A game written against SDL 3 includes the same
 the file once when it starts (`recomp::LoadBindings`); while playing it looks only at that table, so
 choosing keys adds nothing to reading input. A game not on SDL 3 reads the same sections itself.
 
+**Quit to launcher.** Every port's table ends with `recomp::kQuitAction` (`quit`, "Quit to launcher"): a key or
+button that quits the game at once, as the menu's Quit game does. It has nothing until a player chooses one on the
+Controllers page. The game asks `recomp::QuitHeld` (each player's own key and gamepad) every frame, and quits on
+`recomp::QuitPress::Step`'s press, so that one held as the game starts is not one.
+
 **A gamepad, or the arrow keys, alone.** Everything in the launcher can be reached and pressed
 without a mouse: the d-pad, the left stick or the arrow keys move a ring; A, Space or Enter presses
 what it is on; B or Esc goes back (closes a list, or goes from a page to the sidebar); the shoulder
