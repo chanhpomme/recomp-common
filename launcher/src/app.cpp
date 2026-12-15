@@ -644,6 +644,12 @@ static bool shoulder_tabs(const recomp::Ini& prefs) {
     return recomp::ParseMenuTabButtons(prefs.get("launcher", "menu_tabs").c_str());
 }
 
+// Whether the right face button confirms, here and in the games' menus ([launcher] menu_confirm = east), as on
+// Nintendo's; otherwise the bottom one does, as it always did
+static bool confirm_east(const recomp::Ini& prefs) {
+    return recomp::ParseMenuConfirmEast(prefs.get("launcher", "menu_confirm").c_str());
+}
+
 static void use_menu_buttons(const recomp::Ini& prefs) {
     const char* key = recomp::MenuButtonsKey(chosen_menu_buttons(prefs));
 #ifdef _WIN32
@@ -658,6 +664,21 @@ static void use_menu_buttons(const recomp::Ini& prefs) {
 #else
     setenv("RECOMP_MENU_TABS", tabs, 1);
 #endif
+    // (and which face button confirms: [launcher] menu_confirm, "east" or the bottom one; ImGui's own the same)
+    const char* confirm = confirm_east(prefs) ? "east" : "south";
+#ifdef _WIN32
+    _putenv_s("RECOMP_MENU_CONFIRM", confirm);
+#else
+    setenv("RECOMP_MENU_CONFIRM", confirm, 1);
+#endif
+    if (ImGui::GetCurrentContext()) {
+        ImGui::GetIO().ConfigNavSwapGamepadButtons = confirm_east(prefs);
+    }
+}
+
+// The face button that is Back here (the right one, or the bottom one when the right confirms)
+static ImGuiKey pad_back_key() {
+    return ImGui::GetCurrentContext() && ImGui::GetIO().ConfigNavSwapGamepadButtons ? ImGuiKey_GamepadFaceDown : ImGuiKey_GamepadFaceRight;
 }
 
 int play_directly(const std::string& id, const std::vector<std::string>& extra) {
@@ -2669,7 +2690,7 @@ void App::set_interactive() {
 void App::pad_test_frame() {
     if (testing_pad_) {
         SDL_Gamepad* pad = SDL_GetGamepadFromID(testing_pad_);
-        const bool back = pad && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_EAST);
+        const bool back = pad && SDL_GetGamepadButton(pad, ImGui::GetIO().ConfigNavSwapGamepadButtons ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST);
         const Uint64 now = SDL_GetTicks();
         test_back_since_ = !back ? 0 : test_back_since_ ? test_back_since_ : now;
         const bool held = back && now - test_back_since_ >= 1000;
@@ -2880,7 +2901,7 @@ void App::navigation() {
         focus_sidebar_ = true;
     }
     // Back (Esc, or a gamepad's B): from a page to the sidebar
-    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(pad_back_key(), false)) {
         if (tabbed() && in_pane && ui::focus_shown()) {
             focus_tile_ = true;  // (from the Library's pane: back to its game's tile, then to the tab)
         } else {
@@ -7245,7 +7266,7 @@ void App::browser() {
         ImGui::EndChild();
         ui::gap(12);
         bool close = ui::button("Cancel", Kind::Secondary, 110.0f) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                     ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+                     ImGui::IsKeyPressed(pad_back_key(), false);
         if (browse_folders_) {
             ImGui::SameLine(0.0f, px(10));
             if (ui::button("Use this folder", Kind::Primary, 160.0f)) {
@@ -8381,6 +8402,20 @@ void App::controllers_page(float width) {
             42.0f, 24.0f, [&] {
                 if (ui::toggle("##menu-tabs", tabs)) {
                     prefs_.set("launcher", "menu_tabs", tabs ? "0" : "1");
+                    prefs_.save();
+                    use_menu_buttons(prefs_);
+                }
+            });
+        inset_separator(width);
+        // (for a player used to Nintendo's games, where the right button is A and confirms)
+        const bool east = confirm_east(prefs_);
+        row(width, "Right face button confirms",
+            "In the menus (here and in the game) the right face button chooses and the bottom one goes back, as in "
+            "Nintendo's games. Off: the bottom one chooses, as on Xbox and PlayStation. The game's own buttons are "
+            "set above.",
+            42.0f, 24.0f, [&] {
+                if (ui::toggle("##menu-confirm", east)) {
+                    prefs_.set("launcher", "menu_confirm", east ? "south" : "east");
                     prefs_.save();
                     use_menu_buttons(prefs_);
                 }
