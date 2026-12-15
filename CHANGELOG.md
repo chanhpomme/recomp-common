@@ -8,6 +8,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 - **Quit to launcher** (`bindings.h`'s `kQuitAction`, `QuitHeld`, `QuitPress`): an action every port's table ends with,
   a key or button that quits the game at once and brings the launcher back. The Controllers page lists it with the
   rest; nothing has it until a player chooses one.
+- **The mouse pointer hides while it is still** (`src/idle_cursor.h`): in the game it goes after two seconds without
+  moving and comes back as soon as the mouse moves, clicks or scrolls; it stays while the in-game menu is open.
+  `IdleCursor` is the rule alone, with the time given; `recomp::sdl::IdleMouse` is it on SDL 3 (`Event` for every event,
+  `Frame(keep)` once a frame). A touch screen's taps never bring it back. A port without it changes nothing.
 - **Covers for the games themselves** (`src/game_covers.h`, `recomp::covers`): the launcher tells each game it starts
   which covers it has (`RECOMP_COVERS`: the player's own, or the one chosen and then the other downloaded ones; a mod
   or a version its game's), so a port can show them beside the picture, as its Side art. `Given()` is the files that are
