@@ -76,6 +76,22 @@ menu.Configure(std::move(config));
 | `Quit` | "Quit game" | `Chosen::Quit` |
 | `Resume` | Closes the menu | nothing |
 
+What a slot holds (optional): with `MenuConfig::slotInfo` the menu says it with Save state, Load state and Slot, a
+picture of the screen in the pane. `src/state_slots.h` keeps it beside the state file:
+
+```cpp
+#include "state_slots.h"
+config.slotInfo = [&](int slot) { return recomp::slots::Read(StatePath(slot)); };
+// after a state is saved (from the menu or a key): where in the game, and the screen as the player saw it
+recomp::slots::Write(StatePath(slot), "Stage 3", frame, width, height, pitch, recomp::slots::Pixels::Argb);
+menu.ForgetSlots();
+```
+
+Save states from a key or button the player chooses, without the menu: a port's binding table has `kStateActions`
+(bindings.h) before Quit to launcher, and each frame `StatePresses::Step` gives the presses (`kStateSave`,
+`kStateLoad`, `kStateSlotPrev`, `kStateSlotNext`). Do as the menu's rows do, with `menu.SetSlot` for the slot, and
+show `menu.SlotLine(menu.Slot())` for a moment so the player knows where they are.
+
 While the menu is open, each time buttons are newly pressed:
 
 ```cpp

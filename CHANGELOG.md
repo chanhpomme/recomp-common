@@ -5,6 +5,22 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a collection keeps its games' folders inside its own** (`<collection>/Games/<game>`): the system's
+  folder (Application Support on macOS) holds one folder for the whole collection, not one for each of its games. A
+  game's folder from before is moved in the first time the launcher opens; one that can't be moved is used where it
+  is. And a game never played gets no folder: its first settings are kept when it is first played or set up.
+- **Save states without the menu** (`bindings.h`'s `kStateActions`, `StatePresses`): Save state, Load state and the
+  slot before or after as actions a port's table has before Quit to launcher, so a player can give them a gamepad
+  button (nothing has them on a gamepad until chosen) and practise without opening the menu. The port shows
+  `Menu::SlotLine` when the slot changes.
+- **What a slot holds** (`src/state_slots.h`, `MenuConfig::slotInfo`, `MenuSlotInfo`): when a state was saved, where in
+  the game (the port's words) and a small picture of the screen, kept beside the state (`state3.bin.info`,
+  `state3.bin.thumb`; the state's own file is untouched). The menu says it with Save state, Load state and Slot, the
+  picture in the pane beside the rows, so a player knows a slot without loading it. A state saved before shows when.
+- **The right face button can confirm** (`menu_buttons.h`'s `MenuConfirmEastFromEnvironment`; the Controllers page's
+  "Right face button confirms", `[launcher] menu_confirm = east`, `RECOMP_MENU_CONFIRM`): for a player used to
+  Nintendo's games, the right button chooses and the bottom one goes back, in the launcher and the in-game menu, whose
+  hint line names them so.
 - **Launcher, portable mode: a `roms` folder that travels with it**: a `roms` folder beside the launcher (and the
   folders in it) is looked in at start for each game that has no file that works, as Look in a folder does. In
   portable mode a file inside the launcher's folder is kept in launcher.ini as a path from that folder
