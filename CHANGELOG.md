@@ -5,6 +5,12 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher, portable mode: a `roms` folder that travels with it**: a `roms` folder beside the launcher (and the
+  folders in it) is looked in at start for each game that has no file that works, as Look in a folder does. In
+  portable mode a file inside the launcher's folder is kept in launcher.ini as a path from that folder
+  (`rom=roms/mushisam.zip`), so the whole folder can go to another drive or computer and the games still find their
+  sets. Nothing already in launcher.ini is rewritten: a path kept before stays as it is, and a game whose file works is
+  never given another.
 - **Quit to launcher** (`bindings.h`'s `kQuitAction`, `QuitHeld`, `QuitPress`): an action every port's table ends with,
   a key or button that quits the game at once and brings the launcher back. The Controllers page lists it with the
   rest; nothing has it until a player chooses one.
