@@ -5,6 +5,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Quit to launcher** (`bindings.h`'s `kQuitAction`, `QuitHeld`, `QuitPress`): an action every port's table ends with,
+  a key or button that quits the game at once and brings the launcher back. The Controllers page lists it with the
+  rest; nothing has it until a player chooses one.
 - **Covers for the games themselves** (`src/game_covers.h`, `recomp::covers`): the launcher tells each game it starts
   which covers it has (`RECOMP_COVERS`: the player's own, or the one chosen and then the other downloaded ones; a mod
   or a version its game's), so a port can show them beside the picture, as its Side art. `Given()` is the files that are

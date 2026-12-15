@@ -84,5 +84,30 @@ int main() {
     if (failures == 0) {
         std::printf("pad_players_test: ok\n");
     }
+
+    // The quit action (kQuitAction): in a table, found by its name; unbound until chosen, and a press only once it is
+    // let go after being held at the start
+    {
+        const BindAction actions[] = {{"up", "Up", {SDL_SCANCODE_UP}, {{SDL_GAMEPAD_BUTTON_DPAD_UP, -1}}}, kQuitAction};
+        const BindTable table{actions, 2, 2};
+        CHECK(QuitActionOf(table) == 1);
+        CHECK(QuitActionOf(BindTable{actions, 1, 2}) == -1);
+        Bindings b = DefaultBindings(table);
+        CHECK(b.key[0][1] == SDL_SCANCODE_UNKNOWN && b.key[1][1] == SDL_SCANCODE_UNKNOWN);
+        CHECK(b.pad[0][1] == PadInput{} && b.pad[1][1] == PadInput{});
+        bool keys[SDL_SCANCODE_COUNT] = {};
+        keys[SDL_SCANCODE_F12] = true;
+        CHECK(!QuitHeld(b, table, keys, SDL_SCANCODE_COUNT, nullptr));
+        ApplyBinding(b, table, "keyboard2", "quit", "F12");
+        CHECK(QuitHeld(b, table, keys, SDL_SCANCODE_COUNT, nullptr));
+        CHECK(!QuitHeld(b, table, keys, SDL_SCANCODE_F12, nullptr)); // (a key past the keyboard's state: not held)
+        CHECK(!QuitHeld(b, table, nullptr, 0, nullptr));
+        QuitPress press;
+        CHECK(!press.Step(true)); // (held from the start)
+        CHECK(!press.Step(false));
+        CHECK(press.Step(true));
+        CHECK(!press.Step(true));
+    }
+
     return failures == 0 ? 0 : 1;
 }
