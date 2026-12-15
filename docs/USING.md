@@ -370,6 +370,24 @@ and its librashader code; this is the rest:
   own. A preset that fails to load should say librashader's reason, in the menu (`Menu::Note`) or over the picture,
   and in the log.
 
+### A preset's settings, while playing
+
+`shader_params.h` (the same namespace, header only) makes the in-game menu's **Shader settings** page: a row for each
+`#pragma parameter` of the preset drawing now (a CRT's scanline strength, its mask, its curve), changed live and kept
+for each preset. The port does three things:
+
+- **Reads them** when it loads a preset: librashader's `libra_preset_get_runtime_params` on the preset before
+  `libra_*_filter_chain_create` uses it up (then `libra_preset_free_runtime_params`), into `Parameter`s.
+- **Sets them** in the chain: `Values(ini, key, parameters)` after a load, and a row's value when it changes
+  (`libra_*_filter_chain_set_param`). `key` is the port's name for the preset: the Shader feature's choice
+  (`crt-newpixie`), or `own:` and Your own's name, so each preset keeps its own values (`[shader settings: <key>]`).
+- **Shows them**: `RowsOf(parameters)` gives each row's title, description and choices (`Row::steps`: the values from
+  least to most by the parameter's step, at most `kMostSteps`, its own value among them). Each is a `MenuFeature` on
+  `kParametersPage`, a page under Display (`MenuPage{kParametersPage, "<Display>", kParametersPageDescription}`), with
+  `Steps::initial` as its `defaultValue`, so Default puts the preset's own value back. `Keep` saves a change (its own
+  value is not kept). The rows are made again when the preset changes, and the menu configured again
+  (`Menu::Configure`); with no shader drawing the page has no rows, and the menu leaves it out.
+
 ## The launcher
 
 A port's launcher is the shared one plus one file of its own. `launcher/example` is a complete

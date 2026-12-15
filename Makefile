@@ -7,7 +7,7 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Isrc
 B := build
 
 .PHONY: test example launcher launcher-no-updates launcher-shots audit clean
-test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/messages_test $(B)/online_test $(B)/covers_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test $(B)/scene_page_test $(B)/scene_page_test20 $(B)/idle_cursor_test $(B)/state_slots_test
+test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/messages_test $(B)/online_test $(B)/covers_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/shader_params_test $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test $(B)/scene_page_test $(B)/scene_page_test20 $(B)/idle_cursor_test $(B)/state_slots_test
 	@$(B)/menu_test
 	@$(B)/menu_tabs_test
 	@$(B)/i18n_test
@@ -27,6 +27,7 @@ test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/setting
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/video_keys_test && $(B)/video_keys_test; else echo "video_keys_test: skipped (no SDL 3)"; fi
 	@$(B)/own_shaders_test
 	@$(B)/own_shaders_test20
+	@$(B)/shader_params_test
 	@$(B)/menu_turn_test
 	@$(B)/frame_delay_test
 	@$(B)/report_test
@@ -196,6 +197,11 @@ $(B)/scene_page_test20: tests/scene_page_test.cpp src/scene_page.h
 $(B)/folders_test: tests/folders_test.cpp src/folders.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/folders_test.cpp -o $@
+
+# A shader preset's parameters, the Shader settings page (shader_params.h)
+$(B)/shader_params_test: tests/shader_params_test.cpp src/shader_params.h src/settings.cpp src/settings.h src/i18n.h src/i18n_es.h src/i18n_pt_br.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/shader_params_test.cpp src/settings.cpp -o $@
 
 # The player's own shader presets (own_shaders.h)
 $(B)/own_shaders_test: tests/own_shaders_test.cpp src/own_shaders.h src/folders.h src/settings.cpp src/settings.h src/i18n.h src/i18n_es.h src/i18n_pt_br.h
