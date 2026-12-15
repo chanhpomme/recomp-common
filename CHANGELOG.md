@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a collection keeps its games' folders inside its own** (`<collection>/Games/<game>`): the system's
+  folder (Application Support on macOS) holds one folder for the whole collection, not one for each of its games. A
+  game's folder from before is moved in the first time the launcher opens; one that can't be moved is used where it
+  is. And a game never played gets no folder: its first settings are kept when it is first played or set up.
 - **Save states without the menu** (`bindings.h`'s `kStateActions`, `StatePresses`): Save state, Load state and the
   slot before or after as actions a port's table has before Quit to launcher, so a player can give them a gamepad
   button (nothing has them on a gamepad until chosen) and practise without opening the menu. The port shows

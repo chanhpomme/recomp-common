@@ -206,6 +206,23 @@ struct Target {
     bool full_screen = false;  // (the game full screen, its Display switch as it is: the Start up card's game)
 };
 
+// A collection's game's folder: inside the collection's own (<collection>/Games/<name>), so the system's folder holds
+// one folder for the whole collection and not one for each of its games. Nothing makes it until the game is played or
+// set up. A game's folder beside the collection's, where the launchers before this kept it (and a game that had a
+// launcher of its own kept its things), is moved in, once; if it can't be, it is used where it is.
+std::filesystem::path collection_game_folder(const std::string& name) {
+    const std::filesystem::path collection = player_folder(LAUNCHER_GAME_NAME, LAUNCHER_HOME_ENV);
+    const std::filesystem::path leaf = std::filesystem::u8path(recomp::FolderName(name));
+    const std::filesystem::path folder = collection / "Games" / leaf, before = collection.parent_path() / leaf;
+    std::error_code error;
+    if (std::filesystem::exists(folder, error) || before == collection || !std::filesystem::is_directory(before, error)) {
+        return folder;
+    }
+    std::filesystem::create_directories(folder.parent_path(), error);
+    std::filesystem::rename(before, folder, error);
+    return error ? before : folder;
+}
+
 std::vector<Target> targets() {
     std::vector<Target> list;
     if (const launcher::Collection* collection = the_collection()) {
@@ -235,7 +252,7 @@ std::vector<Target> targets() {
             const char* own = game.home_env && *game.home_env ? std::getenv(game.home_env) : nullptr;
             target.folder = own && *own ? std::filesystem::path(own)
                             : home && *home ? std::filesystem::path(home) / game.id
-                                            : player_folder(target.folder_name.c_str(), nullptr);
+                                            : collection_game_folder(target.folder_name);
             list.push_back(target);
         }
         return list;
@@ -912,10 +929,16 @@ App::App(SDL_Window* window)
         if (prefs_.get("launcher", chosen).empty()) {
             if (one.settings.get("features", "preset").empty()) {
                 one.settings.set("features", "preset", "enhanced");
-                one.settings.save();
+                // (a collection's: kept when the game is first played or set up, so a game never played has no
+                // folder; until then it is set again each time the launcher opens)
+                if (!collection_) {
+                    one.settings.save();
+                }
             }
-            prefs_.set("launcher", chosen, "1");
-            prefs_.save();
+            if (!collection_ || std::filesystem::exists(one.settings.path())) {
+                prefs_.set("launcher", chosen, "1");
+                prefs_.save();
+            }
         }
         load_features(one);
         std::string remembered = one.about->game_page ? prefs_.get(one.file_section, one.about->file_key) : std::string();
