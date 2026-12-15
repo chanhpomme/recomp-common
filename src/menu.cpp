@@ -2059,6 +2059,21 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
         }
     } else if (belowLines) {
         const float by = bottom - belowHeight;
+        if (slotShown && slotShown->picture.width > 0 && slotShown->picture.height > 0 &&
+            slotShown->picture.pixels.size() >= static_cast<size_t>(slotShown->picture.width) * slotShown->picture.height) {
+            // (no pane beside the rows: the slot's picture above the description, at the right, over the rows' room;
+            // the rows are not what is chosen then)
+            const float room = by - top, gap = crt ? 2 * u : 10 * u;
+            float ph2 = std::round(room * 0.4f), pw2 = std::round(ph2 * slotShown->picture.width / slotShown->picture.height);
+            if (pw2 > pw * 0.6f) {
+                pw2 = std::round(pw * 0.6f);
+                ph2 = std::round(pw2 * slotShown->picture.height / slotShown->picture.width);
+            }
+            const float qx = px + pw - pw2 - gap - (crt ? 4 * u : 14 * u), qy = by - ph2 - gap;
+            const float edge = std::max(1.0f, std::round(2 * u));
+            canvas.Fill(qx - edge, qy - edge, pw2 + 2 * edge, ph2 + 2 * edge, look.line);
+            DrawPicture(canvas, slotShown->picture, qx, qy, pw2, ph2);
+        }
         canvas.Fill(px + 4 * u, by, pw - 8 * u, crt ? 2 * u : std::max(1.0f, std::round(u)), look.line);
         const std::vector<std::string> lines = type.Wrap(words(said), look.small, pw - (crt ? 16 : 40) * u);
         for (size_t l = 0; l < lines.size() && l < static_cast<size_t>(belowLines); l++) {
