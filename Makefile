@@ -7,7 +7,7 @@ CXXFLAGS := -std=c++17 -O2 -Wall -Wextra -Wpedantic -Isrc
 B := build
 
 .PHONY: test example launcher launcher-no-updates launcher-shots audit clean
-test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/messages_test $(B)/online_test $(B)/covers_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test $(B)/scene_page_test $(B)/scene_page_test20
+test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/settings_test $(B)/settings_c_test $(B)/folders_test $(B)/proxy_test $(B)/update_test $(B)/messages_test $(B)/online_test $(B)/covers_test $(B)/layout_test $(B)/curl_args_test $(B)/menu_buttons_test $(B)/menu_buttons_port_test $(B)/own_shaders_test $(B)/own_shaders_test20 $(B)/menu_turn_test $(B)/frame_delay_test $(B)/report_test $(B)/archive_test $(B)/scene_page_test $(B)/scene_page_test20 $(B)/idle_cursor_test
 	@$(B)/menu_test
 	@$(B)/menu_tabs_test
 	@$(B)/i18n_test
@@ -32,6 +32,7 @@ test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/setting
 	@$(B)/report_test
 	@$(B)/scene_page_test
 	@$(B)/scene_page_test20
+	@$(B)/idle_cursor_test
 	@$(B)/archive_test tests/archives
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/menu_sdl_test && $(B)/menu_sdl_test; else echo "menu_sdl_test: skipped (no SDL 3)"; fi
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/arcade_sdl_test && $(B)/arcade_sdl_test; else echo "arcade_sdl_test: skipped (no SDL 3)"; fi
@@ -95,6 +96,11 @@ $(B)/arcade_sdl_test: tests/arcade_sdl_test.cpp src/arcade_sdl.h src/arcade_scre
 $(B)/arcade_sdl2_test: tests/arcade_sdl_test.cpp src/arcade_sdl.h src/arcade_screen.h src/arcade_screen.cpp src/crt_picture.h src/frame_delay.h src/text.h src/sdl2/sdl3_on_sdl2.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -Isrc/sdl2 $$(pkg-config --cflags sdl2) tests/arcade_sdl_test.cpp src/arcade_screen.cpp $$(pkg-config --libs sdl2) -o $@
+
+# The pointer hidden while the mouse is still (src/idle_cursor.h); IdleMouse compiled too where SDL 3 is
+$(B)/idle_cursor_test: tests/idle_cursor_test.cpp src/idle_cursor.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) $$(pkg-config --cflags sdl3 2> /dev/null) tests/idle_cursor_test.cpp $$(pkg-config --libs sdl3 2> /dev/null) -o $@
 
 # Full screen as a borderless window (src/borderless.h; SDL's dummy video driver), on SDL 3 and on SDL 2 (src/sdl2)
 $(B)/borderless_test: tests/borderless_test.cpp src/borderless.h
