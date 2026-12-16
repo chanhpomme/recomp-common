@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: no flicker on a variable refresh screen** (VRR, FreeSync, G-Sync): in front, the launcher draws every
+  vsync, moving or not. It rested between events (four frames a second with the mouse still), so the screen fell to its
+  lowest rate when the mouse stopped and jumped back up when it moved, and flickered with each change. It still rests
+  behind a game, covered or hidden, and always on Android.
 - **Shader settings while playing** (`src/shader_params.h`): the preset drawing now's own settings (its
   `#pragma parameter`s: scanline strength, mask, curve and the rest) as rows of the in-game menu's Shader settings page,
   under Display, changed live and kept for each preset in `settings.ini` (`[shader settings: <preset>]`). The port
