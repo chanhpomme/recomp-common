@@ -56,6 +56,25 @@ namespace {
     MenuConfig TabbedConfig() {
         MenuConfig config;
         using namespace recomp::layout;
+        // (what the save-state slots hold, as a port tells it (state_slots.h): slot 1 a state with its picture, here
+        // stripes; the others empty)
+        config.slotInfo = [](int slot) {
+            MenuSlotInfo info;
+            if (slot != 1) {
+                return info;
+            }
+            info.used = true;
+            info.when = "Dec 15 20:41";
+            info.where = "Stage 3, the boss";
+            info.picture.width = 192;
+            info.picture.height = 144;
+            for (int y = 0; y < 144; y++) {
+                for (int x = 0; x < 192; x++) {
+                    info.picture.pixels.push_back((y / 16) % 2 ? 0xFF7A3A20u : 0xFF20A0E0u);
+                }
+            }
+            return info;
+        };
         config.features = {
             {kGame, "Free play", "Start works without a coin."},
             {kGame, "Straight to the title", "Skips the board's start-up checks."},

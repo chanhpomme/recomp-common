@@ -159,6 +159,45 @@ std::filesystem::path player_folder(const char* name, const char* home_env) {
     return system_folder(name);  // where the game keeps settings.ini too
 }
 
+// A game's file as launcher.ini keeps it, as a path to read. A path from the launcher's own folder ("roms/ddonpach.zip",
+// which only portable mode writes: kept_file) is read from that folder wherever it is now; any other is as it is.
+std::string read_file(const std::string& kept) {
+    if (kept.empty() || kept.find("://") != std::string::npos) {
+        return kept;
+    }
+    const std::filesystem::path path = std::filesystem::u8path(kept);
+    if (!path.is_relative()) {
+        return kept;
+    }
+    return (recomp::InstallFolder(base_path()) / path).lexically_normal().u8string();
+}
+
+// A game's file as launcher.ini is to keep it. In portable mode (folders.h) a file inside the launcher's own folder is
+// kept as a path from that folder, with / between its parts, so the whole folder can go to another drive or computer
+// (another drive letter) and the games still find their files; any other file, and any file when portable mode is
+// off, as it is, as it always was.
+std::string kept_file(const std::string& path) {
+    if (path.empty() || recomp::PortableFolder(base_path()).empty()) {
+        return path;
+    }
+    const std::filesystem::path file = std::filesystem::u8path(path);
+    if (!file.is_absolute()) {
+        return path;
+    }
+    const std::filesystem::path from = recomp::InstallFolder(base_path()).lexically_normal();
+    const std::filesystem::path inside = file.lexically_normal().lexically_relative(from);
+    if (inside.empty() || inside.is_absolute() || *inside.begin() == "..") {
+        return path;
+    }
+    return inside.generic_u8string();
+}
+
+// The folder beside the launcher that is looked in for the games' files (and the folders in it), for a game whose file
+// is not found: a collection's sets carried with it ("roms", as in the download's folder)
+std::filesystem::path roms_beside() {
+    return recomp::InstallFolder(base_path()) / "roms";
+}
+
 // A folder as a file:// URL, for the system to open
 std::string file_url(const std::filesystem::path& folder) {
     std::string url = "file://";
@@ -206,6 +245,23 @@ struct Target {
     bool full_screen = false;  // (the game full screen, its Display switch as it is: the Start up card's game)
 };
 
+// A collection's game's folder: inside the collection's own (<collection>/Games/<name>), so the system's folder holds
+// one folder for the whole collection and not one for each of its games. Nothing makes it until the game is played or
+// set up. A game's folder beside the collection's, where the launchers before this kept it (and a game that had a
+// launcher of its own kept its things), is moved in, once; if it can't be, it is used where it is.
+std::filesystem::path collection_game_folder(const std::string& name) {
+    const std::filesystem::path collection = player_folder(LAUNCHER_GAME_NAME, LAUNCHER_HOME_ENV);
+    const std::filesystem::path leaf = std::filesystem::u8path(recomp::FolderName(name));
+    const std::filesystem::path folder = collection / "Games" / leaf, before = collection.parent_path() / leaf;
+    std::error_code error;
+    if (std::filesystem::exists(folder, error) || before == collection || !std::filesystem::is_directory(before, error)) {
+        return folder;
+    }
+    std::filesystem::create_directories(folder.parent_path(), error);
+    std::filesystem::rename(before, folder, error);
+    return error ? before : folder;
+}
+
 std::vector<Target> targets() {
     std::vector<Target> list;
     if (const launcher::Collection* collection = the_collection()) {
@@ -235,7 +291,7 @@ std::vector<Target> targets() {
             const char* own = game.home_env && *game.home_env ? std::getenv(game.home_env) : nullptr;
             target.folder = own && *own ? std::filesystem::path(own)
                             : home && *home ? std::filesystem::path(home) / game.id
-                                            : player_folder(target.folder_name.c_str(), nullptr);
+                                            : collection_game_folder(target.folder_name);
             list.push_back(target);
         }
         return list;
@@ -273,7 +329,7 @@ bool toggle_state(const recomp::Ini& prefs, const std::string& section, const la
 std::vector<std::string> arguments_for(const recomp::Ini& prefs, const Target& target) {
     const launcher::Description& about = *target.about;
     launcher::Launch launch;
-    launch.file = prefs.get(target.file_section, about.file_key);
+    launch.file = read_file(prefs.get(target.file_section, about.file_key));
     launch.file_version = prefs.get(target.file_section, std::string(about.file_key) + "_version");
     launch.folder = target.folder;
     launch.on = [&](const char* key) {
@@ -291,7 +347,7 @@ std::vector<std::string> arguments_for(const recomp::Ini& prefs, const Target& t
     launch.file_of = [&](const char* id) {
         for (const Target& other : targets()) {
             if (other.id == id) {
-                return prefs.get(other.file_section, other.about->file_key);
+                return read_file(prefs.get(other.file_section, other.about->file_key));
             }
         }
         return std::string();
@@ -644,6 +700,12 @@ static bool shoulder_tabs(const recomp::Ini& prefs) {
     return recomp::ParseMenuTabButtons(prefs.get("launcher", "menu_tabs").c_str());
 }
 
+// Whether the right face button confirms, here and in the games' menus ([launcher] menu_confirm = east), as on
+// Nintendo's; otherwise the bottom one does, as it always did
+static bool confirm_east(const recomp::Ini& prefs) {
+    return recomp::ParseMenuConfirmEast(prefs.get("launcher", "menu_confirm").c_str());
+}
+
 static void use_menu_buttons(const recomp::Ini& prefs) {
     const char* key = recomp::MenuButtonsKey(chosen_menu_buttons(prefs));
 #ifdef _WIN32
@@ -658,6 +720,21 @@ static void use_menu_buttons(const recomp::Ini& prefs) {
 #else
     setenv("RECOMP_MENU_TABS", tabs, 1);
 #endif
+    // (and which face button confirms: [launcher] menu_confirm, "east" or the bottom one; ImGui's own the same)
+    const char* confirm = confirm_east(prefs) ? "east" : "south";
+#ifdef _WIN32
+    _putenv_s("RECOMP_MENU_CONFIRM", confirm);
+#else
+    setenv("RECOMP_MENU_CONFIRM", confirm, 1);
+#endif
+    if (ImGui::GetCurrentContext()) {
+        ImGui::GetIO().ConfigNavSwapGamepadButtons = confirm_east(prefs);
+    }
+}
+
+// The face button that is Back here (the right one, or the bottom one when the right confirms)
+static ImGuiKey pad_back_key() {
+    return ImGui::GetCurrentContext() && ImGui::GetIO().ConfigNavSwapGamepadButtons ? ImGuiKey_GamepadFaceDown : ImGuiKey_GamepadFaceRight;
 }
 
 int play_directly(const std::string& id, const std::vector<std::string>& extra) {
@@ -686,7 +763,7 @@ int play_directly(const std::string& id, const std::vector<std::string>& extra) 
         // (the player's own shader presets: the shared folder, made, and the game told of it)
         recomp::shaders::Prepare(recomp::shaders::LauncherFolder(player_folder(LAUNCHER_GAME_NAME, LAUNCHER_HOME_ENV)));
     }
-    if (about.game_page && !about.check(prefs.get(target->file_section, about.file_key)).usable()) {
+    if (about.game_page && !about.check(read_file(prefs.get(target->file_section, about.file_key))).usable()) {
         say(SDL_MESSAGEBOX_INFORMATION, target->name, about.file_not_set_up);
         return 1;
     }
@@ -891,19 +968,26 @@ App::App(SDL_Window* window)
         if (prefs_.get("launcher", chosen).empty()) {
             if (one.settings.get("features", "preset").empty()) {
                 one.settings.set("features", "preset", "enhanced");
-                one.settings.save();
+                // (a collection's: kept when the game is first played or set up, so a game never played has no
+                // folder; until then it is set again each time the launcher opens)
+                if (!collection_) {
+                    one.settings.save();
+                }
             }
-            prefs_.set("launcher", chosen, "1");
-            prefs_.save();
+            if (!collection_ || std::filesystem::exists(one.settings.path())) {
+                prefs_.set("launcher", chosen, "1");
+                prefs_.save();
+            }
         }
         load_features(one);
-        std::string remembered = one.about->game_page ? prefs_.get(one.file_section, one.about->file_key) : std::string();
+        std::string remembered = one.about->game_page ? read_file(prefs_.get(one.file_section, one.about->file_key)) : std::string();
         if (!remembered.empty()) {
             use_game_file(which, remembered, true);  // (behind the window: the launcher shows at once)
         }
         // (a file the port knows of near the program, or in the folder the download was unpacked to, is looked for
         // once the check of a remembered one is done: frame(), which knows whether it turned out usable)
-        beside_wanted_ = beside_wanted_ || (one.about->game_page && one.about->find_beside);
+        beside_wanted_ = beside_wanted_ || (one.about->game_page && one.about->find_beside) ||
+                         (one.about->game_page && one.about->candidates && std::filesystem::is_directory(roms_beside()));
     }
     migrate_global_display();
     find_shared();
@@ -1839,12 +1923,17 @@ void App::use_game_file(size_t which, const std::string& path, bool starting, co
     if (one.checker.joinable()) {
         one.checker.join();
     }
-    if (path != prefs_.get(one.file_section, one.about->file_key)) {
+    // (the file launcher.ini names already, however it names it, is left as it is written there)
+    const std::string kept = prefs_.get(one.file_section, one.about->file_key);
+    const bool same = path == kept || path == read_file(kept);
+    if (!same) {
         set_file_version(one, "");  // (another file: the version is the one it is)
     }
     one.file_path = path;
     // Remember where it is; the file itself is only ever read.
-    prefs_.set(one.file_section, one.about->file_key, path);
+    if (!same) {
+        prefs_.set(one.file_section, one.about->file_key, kept_file(path));
+    }
     prefs_.save();
     if (checked) {
         std::lock_guard<std::mutex> lock(mutex_);
@@ -1919,7 +2008,7 @@ void App::adopt_file(size_t which, const std::string& path, const launcher::File
     }
     set_file_version(one, "");
     // Remember where it is; the file itself is only ever read.
-    prefs_.set(one.file_section, one.about->file_key, path);
+    prefs_.set(one.file_section, one.about->file_key, kept_file(path));
     prefs_.save();
 }
 
@@ -1999,10 +2088,14 @@ void App::look_beside() {
     }
     beside_started_ = true;
     const std::filesystem::path install = recomp::InstallFolder(program_folder_);
+    // (and a roms folder beside the launcher, with the folders in it, for a game that is looked for by its candidates)
+    std::error_code roms_error;
+    const std::filesystem::path roms = roms_beside();
+    const bool has_roms = std::filesystem::is_directory(roms, roms_error);
     std::vector<std::pair<size_t, const launcher::Description*>> games;
     for (size_t which = 0; which < slots_.size(); which++) {
         Slot& one = *slots_[which];
-        if (!one.about->game_page || !one.about->find_beside || !one.has_program()) {
+        if (!one.about->game_page || (!one.about->find_beside && !(has_roms && one.about->candidates)) || !one.has_program()) {
             continue;
         }
         bool usable = false;
@@ -2018,13 +2111,35 @@ void App::look_beside() {
         return;
     }
     beside_running_ = true;
-    beside_ = std::thread([this, install, games] {
+    beside_ = std::thread([this, install, roms, has_roms, games] {
         std::vector<FoundBeside> found;
+        // (the roms folder's folders, read once: as a chosen folder is, find_in)
+        const std::vector<std::filesystem::path> roms_folders = has_roms ? recomp::FoldersWithin(roms) : std::vector<std::filesystem::path>();
         for (const auto& [which, about] : games) {
             if (stopping_) {
                 break;
             }
-            for (const std::filesystem::path& one : about->find_beside(install)) {
+            std::vector<std::filesystem::path> tries;
+            if (about->find_beside) {
+                tries = about->find_beside(install);
+            }
+            if (about->candidates && !roms_folders.empty()) {
+                // (a game's first candidate in any of those folders before its second in any, the nearer folder first)
+                std::vector<std::vector<std::filesystem::path>> each;
+                size_t longest = 0;
+                for (const std::filesystem::path& folder : roms_folders) {
+                    each.push_back(about->candidates(folder));
+                    longest = std::max(longest, each.back().size());
+                }
+                for (size_t n = 0; n < longest; n++) {
+                    for (const std::vector<std::filesystem::path>& in : each) {
+                        if (n < in.size()) {
+                            tries.push_back(in[n]);
+                        }
+                    }
+                }
+            }
+            for (const std::filesystem::path& one : tries) {
                 if (stopping_) {
                     break;
                 }
@@ -2423,6 +2538,19 @@ void App::after_game(Slot& one) {
 // ---- frame -------------------------------------------------------------------------------
 
 bool App::consume(const SDL_Event& event) {
+    // (any key, button, press or move of the mouse: the player is at the launcher, not away)
+    switch (event.type) {
+        case SDL_EVENT_KEY_DOWN:
+        case SDL_EVENT_MOUSE_BUTTON_DOWN:
+        case SDL_EVENT_MOUSE_MOTION:
+        case SDL_EVENT_MOUSE_WHEEL:
+        case SDL_EVENT_GAMEPAD_BUTTON_DOWN:
+        case SDL_EVENT_FINGER_DOWN:
+            input_at_ = SDL_GetTicks();
+            break;
+        default:
+            break;
+    }
     if (capture_action_ >= 0 && capture(event)) {
         return true;
     }
@@ -2669,7 +2797,7 @@ void App::set_interactive() {
 void App::pad_test_frame() {
     if (testing_pad_) {
         SDL_Gamepad* pad = SDL_GetGamepadFromID(testing_pad_);
-        const bool back = pad && SDL_GetGamepadButton(pad, SDL_GAMEPAD_BUTTON_EAST);
+        const bool back = pad && SDL_GetGamepadButton(pad, ImGui::GetIO().ConfigNavSwapGamepadButtons ? SDL_GAMEPAD_BUTTON_SOUTH : SDL_GAMEPAD_BUTTON_EAST);
         const Uint64 now = SDL_GetTicks();
         test_back_since_ = !back ? 0 : test_back_since_ ? test_back_since_ : now;
         const bool held = back && now - test_back_since_ >= 1000;
@@ -2880,7 +3008,7 @@ void App::navigation() {
         focus_sidebar_ = true;
     }
     // Back (Esc, or a gamepad's B): from a page to the sidebar
-    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false)) {
+    if (ImGui::IsKeyPressed(ImGuiKey_Escape, false) || ImGui::IsKeyPressed(pad_back_key(), false)) {
         if (tabbed() && in_pane && ui::focus_shown()) {
             focus_tile_ = true;  // (from the Library's pane: back to its game's tile, then to the tab)
         } else {
@@ -4425,6 +4553,17 @@ void App::minimized() {
 
 void App::follow_room(bool here) {
     const std::string url = room_url();
+    // (a game running, or the first look: the player counts as here, not away, when they come back to the launcher)
+    if (input_at_ == 0 || any_running()) {
+        input_at_ = SDL_GetTicks();
+    }
+    if (accept_fetch_.valid() && accept_fetch_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
+        if (!accept_fetch_.get() && !accepted_.from.empty()) {
+            room_note_ = TrFormat("{}'s challenge is over: they took it back, or it ran out.", {accepted_.name});
+            room_note_at_ = SDL_GetTicks();
+            accepted_ = {};
+        }
+    }
     if (room_fetch_.valid() && room_fetch_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         launcher::Room room = room_fetch_.get();
         room_at_ = SDL_GetTicks();
@@ -4476,6 +4615,7 @@ void App::follow_room(bool here) {
                 lobby_at_ = room_at_;
             }
             room_ = std::move(room);
+            follow_challenges();
         } else {
             room_.ok = false;
             if (room_lists_ && collection_ && collection_->lobby && lobby_url_ == collection_->lobby) {
@@ -4497,7 +4637,9 @@ void App::follow_room(bool here) {
     }
     room_in_ = true;
     // (a check-in that failed is tried again soon, focused or not: the service lets go of a player it doesn't hear from)
-    const Uint64 every = room_.ok ? online_every() : 3000;
+    // (every second while a challenge waits, this player's or one accepted here: the match starts as soon as it can)
+    const bool challenging = !ask_.to.empty() || !accepted_.from.empty();
+    const Uint64 every = challenging ? 1000 : room_.ok ? online_every() : 3000;
     if (room_fetch_.valid() || (room_at_ != 0 && SDL_GetTicks() - room_at_ < every)) {
         return;
     }
@@ -4520,6 +4662,12 @@ void App::follow_room(bool here) {
     me.version = own_version();
     me.invitable = prefs_.get("online", "invitable") != "0";
     me.lobby = collection_ && collection_->lobby;
+    me.away = room_away();
+    if (!ask_.to.empty()) {
+        me.ask_to = ask_.to;
+        me.ask_game = ask_.game;
+        me.ask_title = ask_.which < slots_.size() ? slots_[ask_.which]->name : ask_.game;
+    }
     const std::string blocked = prefs_.get("online", "blocked");
     for (size_t at = 0; at < blocked.size();) {
         const size_t comma = std::min(blocked.find(',', at), blocked.size());
@@ -4591,6 +4739,124 @@ void App::block(const std::string& id) {
     room_at_ = 0;
 }
 
+// (no key, button or mouse move in the launcher for this long, and the player is away: shown so to the others, who
+// can't challenge them, as on Fightcade)
+constexpr Uint64 kAwayAfter = 10 * 60 * 1000;
+
+bool App::room_away() const {
+    return input_at_ != 0 && SDL_GetTicks() - input_at_ > kAwayAfter;
+}
+
+// A challenge to the player (Invite, theirs taking challenges): said at the next check-in, which is now; no game
+// starts until they accept (follow_challenges)
+void App::challenge(size_t which, const launcher::RoomPlayer& player) {
+    ask_ = {player.id, player.name, room_game(which), which, SDL_GetTicks()};
+    room_note_.clear();
+    room_at_ = 0;
+}
+
+// A challenge accepted: the service is told, and the asker's game, once it starts and invites this player, is joined
+// (follow_challenges). This player's own challenge, if any, is over.
+void App::accept_challenge(size_t which, const launcher::Invitation& invitation) {
+    (void)which;
+    room_answered_.push_back(invitation.code);
+    ask_ = {};
+    accepted_ = {invitation.from, invitation.name, invitation.game, SDL_GetTicks()};
+    room_note_.clear();
+    const std::string url = room_url(), secret = prefs_.get("online", "room"), from = invitation.from;
+    accept_fetch_ = std::async(std::launch::async, [url, secret, from] { return launcher::room_accept(url, secret, from); });
+    room_at_ = 0;
+}
+
+// After each check-in's answer: this player's challenge accepted (the game started, hosting, inviting them), crossed
+// with theirs, or over; and a challenge accepted here, joined as soon as the asker's game invites
+void App::follow_challenges() {
+    const Uint64 now = SDL_GetTicks();
+    const auto note = [&](std::string text) {
+        room_note_ = std::move(text);
+        room_note_at_ = now;
+    };
+    if (!ask_.to.empty() && room_.ask.to == ask_.to && room_.ask.game == ask_.game) {
+        const std::string state = room_.ask.state;
+        const Ask ask = ask_;
+        if (state == "accepted") {
+            ask_ = {};
+            if (ask.which < slots_.size() && can_play(ask.which)) {
+                launcher::RoomPlayer player;
+                player.id = ask.to;
+                player.name = ask.name;
+                note(TrFormat("{} accepted: starting the match.", {ask.name}));
+                play(ask.which, invite_arguments(slots_[ask.which]->about->online, player));
+            }
+        } else if (state == "crossed") {
+            ask_ = {};
+            accepted_ = {ask.to, ask.name, ask.game, now};
+            note(TrFormat("{} challenged you too: joining their match.", {ask.name}));
+        } else if (!state.empty() && state != "waiting") {
+            ask_ = {};
+            note(state == "declined"     ? TrFormat("{} declined.", {ask.name})
+                 : state == "unanswered" ? TrFormat("{} didn't answer.", {ask.name})
+                 : state == "busy"       ? TrFormat("{} is starting another match.", {ask.name})
+                                         : TrFormat("{} can't be challenged right now: away, or gone.", {ask.name}));
+        }
+    } else if (!ask_.to.empty() && now - ask_.since > 45 * 1000) {
+        ask_ = {};  // (the service never said it: let go)
+    }
+    if (!accepted_.from.empty()) {
+        for (const launcher::Invitation& invitation : room_.invitations) {
+            if (invitation.ask || invitation.from != accepted_.from || invitation.game != accepted_.game ||
+                std::find(room_answered_.begin(), room_answered_.end(), invitation.code) != room_answered_.end()) {
+                continue;
+            }
+            for (size_t which = 0; which < slots_.size(); which++) {
+                if (room_game(which) == invitation.game && can_play(which)) {
+                    room_answered_.push_back(invitation.code);
+                    accepted_ = {};
+                    play(which, join_arguments(slots_[which]->about->online, invitation.code));
+                    return;
+                }
+            }
+        }
+        if (now - accepted_.at > 45 * 1000) {
+            note(TrFormat("{}'s game didn't start: the challenge is over.", {accepted_.name}));
+            accepted_ = {};
+        }
+    }
+}
+
+// (what a player's row says of challenges: this player's to them waiting, or why they can't be challenged)
+std::string App::challenge_said(const launcher::RoomPlayer& player) const {
+    if (!player.asks) {
+        return "";
+    }
+    return ask_.to == player.id ? Tr("Waiting for their answer…") : player.busy ? Tr("Starting a match") : player.away ? Tr("Away") : "";
+}
+
+// The challenge under way, or what became of the last: above the invitations
+void App::challenge_card(float width) {
+    const bool noted = !room_note_.empty() && SDL_GetTicks() - room_note_at_ < 10 * 1000;
+    if (ask_.to.empty() && accepted_.from.empty() && !noted) {
+        return;
+    }
+    ui::text("CHALLENGE", Font::Semibold, ui::size::kDetail, ui::palette().accent);
+    ui::gap(10);
+    Card card(width, true);
+    const std::string title = !ask_.to.empty()        ? TrFormat("Waiting for {} to accept", {ask_.name})
+                              : !accepted_.from.empty() ? TrFormat("Starting the match with {}", {accepted_.name})
+                                                        : room_note_;
+    const char* detail = !ask_.to.empty()        ? "No game starts until they accept. They have 30 seconds."
+                         : !accepted_.from.empty() ? "Your game starts as soon as theirs is ready."
+                                                   : "";
+    row(width, title.c_str(), detail, 130.0f, 36.0f, [&] {
+        if (!ask_.to.empty() && ui::button("Cancel", Kind::Secondary, 130.0f)) {
+            ask_ = {};
+            room_at_ = 0;
+        }
+    });
+    card.end();
+    ui::gap(24);
+}
+
 std::vector<std::string> App::invite_arguments(const launcher::Online& online, const launcher::RoomPlayer& player) const {
     // (the match isn't listed: it is for the player invited, or anyone given its code)
     std::vector<std::string> args = {online.host_argument, online.name_argument, online_name_, online.invite_argument, player.id + ":" + room_.id};
@@ -4616,6 +4882,7 @@ void App::invitations_card(float width) {
             shown.push_back(&invitation);
         }
     }
+    challenge_card(width);
     if (shown.empty()) {
         return;
     }
@@ -4644,14 +4911,20 @@ void App::invitations_card(float width) {
         const std::string title = set.empty() ? TrFormat("{} invites you to {}", {invitation->name, game})
                                               : TrFormat("{} invites you to {} of {}", {invitation->name, set, game});
         const std::string detail = !known ? TrFormat("Your version of {} hasn't {}: update to play it.", {LAUNCHER_GAME_NAME, game})
+                                   : file && invitation->ask
+                                       ? TrFormat("Accept, and the game starts for both of you as soon as {}'s is ready.", {invitation->name})
                                    : file ? Tr("Accept starts the game and joins their match.")
                                           : TrFormat("Add your {} {} to accept.", {game, Tr(collection_ ? collection_->file_name : "game files")});
         ImGui::PushID(n++);
         row(width, title.c_str(), detail.c_str(), 370.0f, 36.0f, [&] {
             if (known && file) {
-                if (ui::button("Accept", Kind::Primary, 130.0f, can_play(which))) {
-                    room_answered_.push_back(invitation->code);
-                    play(which, join_arguments(slots_[which]->about->online, invitation->code));
+                if (ui::button("Accept", Kind::Primary, 130.0f, can_play(which) && (!invitation->ask || accepted_.from.empty()))) {
+                    if (invitation->ask) {
+                        accept_challenge(which, *invitation);
+                    } else {
+                        room_answered_.push_back(invitation->code);
+                        play(which, join_arguments(slots_[which]->about->online, invitation->code));
+                    }
                 }
             } else if (known) {
                 if (ui::button("Add…", Kind::Secondary, 130.0f, !slots_[which]->checking)) {
@@ -4719,6 +4992,8 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
                              : !invitable   ? "Shown to nobody: Let others invite me is off, at the bottom of the page."
                              : room_at_ == 0 ? "Coming into the room…"
                              : !room_.ok     ? "Couldn't reach the online service: the others can't see you."
+                             : room_away()   ? "Away: nothing pressed here for 10 minutes, so nobody can invite you. Move the mouse or press a "
+                                               "button to be back."
                                              : "Ready to play: the others here see you and can invite you to a match.";
         row(width, title.c_str(), detail, 284.0f, 36.0f, [&] {
             const ImVec2 at = ImGui::GetCursorScreenPos();
@@ -4754,6 +5029,10 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
         }
         if (!other && !named) {
             detail += std::string(detail.empty() ? "" : " ") + Tr("Give yourself a name to invite.");
+        }
+        const std::string said = other ? "" : challenge_said(player);
+        if (!said.empty()) {
+            detail = said + (detail.empty() ? "" : " · " + detail);
         }
         const std::string version = player.version.empty() && !other ? own_version() : player.version;
         if (!version.empty()) {
@@ -4851,7 +5130,15 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
             ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + px(7)));
             launcher::flags::draw(SDL_GetRenderer(window_), player.country, 22.0f);
             ImGui::SetCursorScreenPos(ImVec2(at.x + px(44), at.y));
-            if (ui::button("Invite", Kind::Secondary, 130.0f, !other && named && online && online->invite_argument && !room_.id.empty() && can_play(which))) {
+            const bool asked = player.asks && ask_.to == player.id;
+            // (a challenge: one at a time, and not to a player away or starting a match)
+            const bool free = !player.asks || (ask_.to.empty() && accepted_.from.empty() && !player.away && !player.busy);
+            if (asked) {
+                if (ui::button("Cancel", Kind::Secondary, 130.0f)) {
+                    ask_ = {};
+                    room_at_ = 0;
+                }
+            } else if (ui::button("Invite", Kind::Secondary, 130.0f, free && !other && named && online && online->invite_argument && !room_.id.empty() && can_play(which))) {
                 // (they have invited this player to the same game already, the invitation not answered: theirs joined,
                 // not a second match hosted, which would leave both waiting for each other. Invitations made at the
                 // same moment, before either has seen the other's, the service puts together: online/)
@@ -4862,9 +5149,13 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
                         theirs = &invitation;
                     }
                 }
-                if (theirs) {
+                if (theirs && theirs->ask) {
+                    accept_challenge(which, *theirs);
+                } else if (theirs) {
                     room_answered_.push_back(theirs->code);
                     play(which, join_arguments(*online, theirs->code));
+                } else if (player.asks) {
+                    challenge(which, player);
                 } else {
                     play(which, invite_arguments(*online, player));
                 }
@@ -5437,7 +5728,7 @@ void App::tool_start(const launcher::Tool& tool) {
     tool_run_.tool = &tool;
     for (size_t i : order_) {
         Slot& one = *slots_[i];
-        if (!one.has_program() || !one.about->check(prefs_.get(one.file_section, one.about->file_key)).usable()) {
+        if (!one.has_program() || !one.about->check(read_file(prefs_.get(one.file_section, one.about->file_key))).usable()) {
             continue;
         }
         tool_run_.waiting.push_back(&one);
@@ -7245,7 +7536,7 @@ void App::browser() {
         ImGui::EndChild();
         ui::gap(12);
         bool close = ui::button("Cancel", Kind::Secondary, 110.0f) || ImGui::IsKeyPressed(ImGuiKey_Escape, false) ||
-                     ImGui::IsKeyPressed(ImGuiKey_GamepadFaceRight, false);
+                     ImGui::IsKeyPressed(pad_back_key(), false);
         if (browse_folders_) {
             ImGui::SameLine(0.0f, px(10));
             if (ui::button("Use this folder", Kind::Primary, 160.0f)) {
@@ -8381,6 +8672,20 @@ void App::controllers_page(float width) {
             42.0f, 24.0f, [&] {
                 if (ui::toggle("##menu-tabs", tabs)) {
                     prefs_.set("launcher", "menu_tabs", tabs ? "0" : "1");
+                    prefs_.save();
+                    use_menu_buttons(prefs_);
+                }
+            });
+        inset_separator(width);
+        // (for a player used to Nintendo's games, where the right button is A and confirms)
+        const bool east = confirm_east(prefs_);
+        row(width, "Right face button confirms",
+            "In the menus (here and in the game) the right face button chooses and the bottom one goes back, as in "
+            "Nintendo's games. Off: the bottom one chooses, as on Xbox and PlayStation. The game's own buttons are "
+            "set above.",
+            42.0f, 24.0f, [&] {
+                if (ui::toggle("##menu-confirm", east)) {
+                    prefs_.set("launcher", "menu_confirm", east ? "south" : "east");
                     prefs_.save();
                     use_menu_buttons(prefs_);
                 }

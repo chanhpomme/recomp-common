@@ -76,6 +76,22 @@ menu.Configure(std::move(config));
 | `Quit` | "Quit game" | `Chosen::Quit` |
 | `Resume` | Closes the menu | nothing |
 
+What a slot holds (optional): with `MenuConfig::slotInfo` the menu says it with Save state, Load state and Slot, a
+picture of the screen in the pane. `src/state_slots.h` keeps it beside the state file:
+
+```cpp
+#include "state_slots.h"
+config.slotInfo = [&](int slot) { return recomp::slots::Read(StatePath(slot)); };
+// after a state is saved (from the menu or a key): where in the game, and the screen as the player saw it
+recomp::slots::Write(StatePath(slot), "Stage 3", frame, width, height, pitch, recomp::slots::Pixels::Argb);
+menu.ForgetSlots();
+```
+
+Save states from a key or button the player chooses, without the menu: a port's binding table has `kStateActions`
+(bindings.h) before Quit to launcher, and each frame `StatePresses::Step` gives the presses (`kStateSave`,
+`kStateLoad`, `kStateSlotPrev`, `kStateSlotNext`). Do as the menu's rows do, with `menu.SetSlot` for the slot, and
+show `menu.SlotLine(menu.Slot())` for a moment so the player knows where they are.
+
 While the menu is open, each time buttons are newly pressed:
 
 ```cpp
@@ -411,6 +427,11 @@ handed to it by the port's `arguments`.
 trigger by SDL's name, or `none`. A game written against SDL 3 includes the same header and reads
 the file once when it starts (`recomp::LoadBindings`); while playing it looks only at that table, so
 choosing keys adds nothing to reading input. A game not on SDL 3 reads the same sections itself.
+
+**Quit to launcher.** Every port's table ends with `recomp::kQuitAction` (`quit`, "Quit to launcher"): a key or
+button that quits the game at once, as the menu's Quit game does. It has nothing until a player chooses one on the
+Controllers page. The game asks `recomp::QuitHeld` (each player's own key and gamepad) every frame, and quits on
+`recomp::QuitPress::Step`'s press, so that one held as the game starts is not one.
 
 **A gamepad, or the arrow keys, alone.** Everything in the launcher can be reached and pressed
 without a mouse: the d-pad, the left stick or the arrow keys move a ring; A, Space or Enter presses

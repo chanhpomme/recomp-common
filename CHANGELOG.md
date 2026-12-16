@@ -7,6 +7,35 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 - **Launcher: Controllers > Set for lists a game's versions and mods too**: only the main games were there, so a version
   (Guwange Blue Label in spelunkomp) always had every game's autofire, with no way to turn it off for it alone.
+- **Launcher: a collection keeps its games' folders inside its own** (`<collection>/Games/<game>`): the system's
+  folder (Application Support on macOS) holds one folder for the whole collection, not one for each of its games. A
+  game's folder from before is moved in the first time the launcher opens; one that can't be moved is used where it
+  is. And a game never played gets no folder: its first settings are kept when it is first played or set up.
+- **Save states without the menu** (`bindings.h`'s `kStateActions`, `StatePresses`): Save state, Load state and the
+  slot before or after as actions a port's table has before Quit to launcher, so a player can give them a gamepad
+  button (nothing has them on a gamepad until chosen) and practise without opening the menu. The port shows
+  `Menu::SlotLine` when the slot changes.
+- **What a slot holds** (`src/state_slots.h`, `MenuConfig::slotInfo`, `MenuSlotInfo`): when a state was saved, where in
+  the game (the port's words) and a small picture of the screen, kept beside the state (`state3.bin.info`,
+  `state3.bin.thumb`; the state's own file is untouched). The menu says it with Save state, Load state and Slot, the
+  picture in the pane beside the rows, so a player knows a slot without loading it. A state saved before shows when.
+- **The right face button can confirm** (`menu_buttons.h`'s `MenuConfirmEastFromEnvironment`; the Controllers page's
+  "Right face button confirms", `[launcher] menu_confirm = east`, `RECOMP_MENU_CONFIRM`): for a player used to
+  Nintendo's games, the right button chooses and the bottom one goes back, in the launcher and the in-game menu, whose
+  hint line names them so.
+- **Launcher, portable mode: a `roms` folder that travels with it**: a `roms` folder beside the launcher (and the
+  folders in it) is looked in at start for each game that has no file that works, as Look in a folder does. In
+  portable mode a file inside the launcher's folder is kept in launcher.ini as a path from that folder
+  (`rom=roms/mushisam.zip`), so the whole folder can go to another drive or computer and the games still find their
+  sets. Nothing already in launcher.ini is rewritten: a path kept before stays as it is, and a game whose file works is
+  never given another.
+- **Quit to launcher** (`bindings.h`'s `kQuitAction`, `QuitHeld`, `QuitPress`): an action every port's table ends with,
+  a key or button that quits the game at once and brings the launcher back. The Controllers page lists it with the
+  rest; nothing has it until a player chooses one.
+- **The mouse pointer hides while it is still** (`src/idle_cursor.h`): in the game it goes after two seconds without
+  moving and comes back as soon as the mouse moves, clicks or scrolls; it stays while the in-game menu is open.
+  `IdleCursor` is the rule alone, with the time given; `recomp::sdl::IdleMouse` is it on SDL 3 (`Event` for every event,
+  `Frame(keep)` once a frame). A touch screen's taps never bring it back. A port without it changes nothing.
 - **Covers for the games themselves** (`src/game_covers.h`, `recomp::covers`): the launcher tells each game it starts
   which covers it has (`RECOMP_COVERS`: the player's own, or the one chosen and then the other downloaded ones; a mod
   or a version its game's), so a port can show them beside the picture, as its Side art. `Given()` is the files that are
