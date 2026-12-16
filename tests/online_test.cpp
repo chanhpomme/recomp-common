@@ -21,6 +21,11 @@ int main() {
     assert(near.size() == 2 && near[0].ping == 31 && near[1].ping == -1 && same[0].ping == -1);
     const auto invitations = launcher::Invitations(R"({"players":[],"invitations":[{"code":"ABC234","from":"a","name":"Host","game":"x","title":"X","version":"2.2.0","set":"FT3"},{"code":"DEF567","from":"b","name":"Older","game":"x","title":"X","version":"2.2.0"}]})");
     assert(invitations.size() == 2 && invitations[0].set == "FT3" && invitations[1].set.empty() && invitations[1].from == "b");
+    const auto asking = launcher::Players(R"({"players":[{"id":"a","name":"Taker","games":[],"asks":true,"away":true},{"id":"b","name":"Busy","games":[],"asks":true,"busy":true},{"id":"c","name":"Old","games":[]}],"invitations":[]})", "players");
+    assert(asking.size() == 3 && asking[0].asks && asking[0].away && !asking[0].busy && asking[1].busy && !asking[1].away && !asking[2].asks);
+    const auto asks = launcher::Invitations(R"({"players":[],"invitations":[{"code":"ask:a1b2c3d4e5f6","from":"a1b2c3d4e5f6","name":"Asker","game":"x","title":"X","version":"2.2.0","ask":true}],"ask":{"to":"b","game":"x","state":"waiting"}})");
+    assert(asks.size() == 1 && asks[0].ask && !invitations[0].ask);
+    std::cout << "ok: challenges: who takes them, who is away or busy, and a challenge among the invitations\n";
     std::cout << "ok: an invitation's set is read, and one from an older service says none\n";
     std::cout << "ok: the waiting room's players with their versions, those on another apart\n";
     std::cout << "ok: a waiting room player's ping is read, and one without it says none (-1)\n";
