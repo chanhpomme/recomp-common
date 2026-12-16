@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: Controllers > Set for lists a game's versions and mods too**: only the main games were there, so a version
+  (Guwange Blue Label in spelunkomp) always had every game's autofire, with no way to turn it off for it alone.
 - **Launcher: a collection keeps its games' folders inside its own** (`<collection>/Games/<game>`): the system's
   folder (Application Support on macOS) holds one folder for the whole collection, not one for each of its games. A
   game's folder from before is moved in the first time the launcher opens; one that can't be moved is used where it
