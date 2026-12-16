@@ -420,6 +420,7 @@ int main(int argc, char** argv) {
     if (screenshot_prefix.empty()) {
         SDL_ShowWindow(window);
         Uint64 drawn = SDL_GetTicksNS();
+        bool drawn_once = false;
         waiting = [&] {
             SDL_Event event;
             while (SDL_PollEvent(&event)) {
@@ -432,7 +433,13 @@ int main(int argc, char** argv) {
                 SDL_Delay(50);  // (nothing to draw; VSync would not wait)
                 return;
             }
+            // (about 30 a second, whatever the refresh: each picture waits for VSync, and the start's work between
+            // two calls is a few milliseconds a game)
             const Uint64 now = SDL_GetTicksNS();
+            if (now - drawn < 33000000 && drawn_once) {
+                return;
+            }
+            drawn_once = true;
             ui::begin_frame(static_cast<float>(now - drawn) / 1e9f);
             drawn = now;
             ImGui_ImplSDLRenderer3_NewFrame();

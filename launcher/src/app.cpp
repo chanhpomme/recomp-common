@@ -937,6 +937,9 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
     // Each program is asked once, however many games, versions and mods share it: on Android the program is a
     // library opened in the launcher's own process, and two threads setting up the same library at once broke its
     // lists and stopped the launcher)
+    if (waiting) {
+        waiting();  // (Loading games… in the window before the programs are started, which takes a moment itself)
+    }
     {
         std::vector<std::thread> listing;
         std::atomic<size_t> done{0};
@@ -976,6 +979,9 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
     }
     start_checks_ = static_cast<int>(std::clamp(std::thread::hardware_concurrency(), 2u, 8u));
     for (size_t which = 0; which < slots_.size(); which++) {
+        if (waiting) {
+            waiting();  // (Loading games… still drawn: a collection's dozens of games take a moment here too)
+        }
         Slot& one = *slots_[which];
         one.settings.load();
         // A collection's game that had a launcher of its own: where its file was and its Display switches, from
@@ -1960,11 +1966,12 @@ void App::use_game_file(size_t which, const std::string& path, bool starting, co
         set_file_version(one, "");  // (another file: the version is the one it is)
     }
     one.file_path = path;
-    // Remember where it is; the file itself is only ever read.
+    // Remember where it is; the file itself is only ever read. (Written only when it changed: at the start this is
+    // each game's set, and launcher.ini written again for each of a collection's dozens took seconds on Windows)
     if (!same) {
         prefs_.set(one.file_section, one.about->file_key, kept_file(path));
+        prefs_.save();
     }
-    prefs_.save();
     if (checked) {
         std::lock_guard<std::mutex> lock(mutex_);
         one.file = *checked;
