@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Shader settings while playing** (`src/shader_params.h`): the preset drawing now's own settings (its
+  `#pragma parameter`s: scanline strength, mask, curve and the rest) as rows of the in-game menu's Shader settings page,
+  under Display, changed live and kept for each preset in `settings.ini` (`[shader settings: <preset>]`). The port
+  reads them from librashader and sets them in its chain; `docs/USING.md` says how.
 - **Launcher: Controllers > Set for lists a game's versions and mods too**: only the main games were there, so a version
   (Guwange Blue Label in spelunkomp) always had every game's autofire, with no way to turn it off for it alone.
 - **Launcher: a collection keeps its games' folders inside its own** (`<collection>/Games/<game>`): the system's

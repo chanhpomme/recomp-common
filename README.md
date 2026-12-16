@@ -167,6 +167,7 @@ expected to follow (what opens the menu, what "Quit game" means, the order of th
 | `src/scene_page.h` | A game's saved scenes, listed, and one opened in the scene viewer: its page written with the scene inside. |
 | `src/folders.h` | Where the player's things are: the folder a download was unpacked to, and portable mode. |
 | `src/own_shaders.h` | The player's own shader presets: one shared folder for every game, the presets found in it, the choice kept by name. |
+| `src/shader_params.h` | A shader preset's parameters as the in-game menu's Shader settings page: each one's values, kept for each preset. |
 | `src/gamepads.h` | Mappings for controllers SDL doesn't know, from a `gamecontrollerdb.txt` (needs SDL). |
 | `src/button_panel.h` | "Set up buttons" in the game's menu: an arcade panel drawn in the menu's look (`menu_look.h`), each button lit in turn and set by pressing the player's own; tested live, kept in the port's bindings (needs SDL). |
 | `src/pad_setup.h` | The launcher's "Set up buttons": a controller's buttons pressed one by one into a mapping line, kept in `gamecontrollerdb.txt` (needs SDL). |
