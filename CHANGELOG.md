@@ -38,6 +38,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   moving and comes back as soon as the mouse moves, clicks or scrolls; it stays while the in-game menu is open.
   `IdleCursor` is the rule alone, with the time given; `recomp::sdl::IdleMouse` is it on SDL 3 (`Event` for every event,
   `Frame(keep)` once a frame). A touch screen's taps never bring it back. A port without it changes nothing.
+- **Launcher: Controllers > Set for lists a game's versions and mods too**: only the main games were there, so a version
+  (Guwange Blue Label in spelunkomp) always had every game's autofire, with no way to turn it off for it alone.
 - **Covers for the games themselves** (`src/game_covers.h`, `recomp::covers`): the launcher tells each game it starts
   which covers it has (`RECOMP_COVERS`: the player's own, or the one chosen and then the other downloaded ones; a mod
   or a version its game's), so a port can show them beside the picture, as its Side art. `Given()` is the files that are
