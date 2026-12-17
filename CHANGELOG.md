@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: covers kept as JPEGs**: a cover that is a JPEG (some in libretro's thumbnails are, though named .png: Akai
+  Katana's in MAME's) is downloaded and made a PNG, which the tiles and the games' Side art read; it was skipped as not a
+  PNG, and the tile showed the title screen. A cover named by its whole address may end in .jpg or .jpeg (one from
+  another site than libretro's). stb_image's JPEG reader, fetched as the launcher is built.
 - **Launcher: no flicker on a variable refresh screen** (VRR, FreeSync, G-Sync): in front, the launcher draws every
   vsync, moving or not. It rested between events (four frames a second with the mouse still), so the screen fell to its
   lowest rate when the mouse stopped and jumped back up when it moved, and flickered with each change. It still rests

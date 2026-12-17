@@ -13,6 +13,8 @@ int main() {
     // (a cover named by its whole address, in another repository: its own folder, the file's name encoded, .png or not)
     assert(launcher::cover_url("https://x/A/", "https://y/Atomiswave/master/Named_Boxarts/Dolphin Blue") == "https://y/Atomiswave/master/Named_Boxarts/Dolphin%20Blue.png");
     assert(launcher::cover_url("https://x/A/", "https://y/B/Fist Of The North Star.png") == "https://y/B/Fist%20Of%20The%20North%20Star.png");
+    assert(launcher::cover_url("https://x/A/", "https://y/B/Akai Katana.jpg") == "https://y/B/Akai%20Katana.jpg");
+    assert(launcher::cover_url("https://x/A/", "https://y/B/c.jpeg") == "https://y/B/c.jpeg");
     std::cout << "ok: a cover's address\n";
     // (the player's own first, else the one downloaded)
     const std::filesystem::path dir = std::filesystem::temp_directory_path() / "covers_test";
@@ -73,6 +75,28 @@ int main() {
     assert(std::filesystem::file_size(dir / "got" / "a.png") == sizeof png - 1);
     assert(launcher::download_cover(base + "b.png", dir / "got" / "b.png", error) == launcher::Downloaded::NotFound);
     assert(!std::filesystem::exists(dir / "got" / "b.png") && !std::filesystem::exists(dir / "got" / "b.png.part"));
+    // (a JPEG: not kept with nothing to make it a PNG; made one with something, which is given it and the PNG to make)
+    const char jpeg[] = "\xFF\xD8\xFF\xE0rest";
+    std::ofstream(dir / "c.png", std::ios::binary).write(jpeg, sizeof jpeg - 1);
+    assert(launcher::download_cover(base + "c.png", dir / "got" / "c.png", error) == launcher::Downloaded::NotFound);
+    assert(!std::filesystem::exists(dir / "got" / "c.png"));
+    const auto made = [](const std::filesystem::path& from, const std::filesystem::path& to, std::string&) {
+        std::ifstream in(from, std::ios::binary);
+        char first = 0;
+        in.get(first);
+        std::ofstream(to, std::ios::binary).write("\x89PNG\r\n\x1a\nmade", 12);
+        return first == '\xFF';
+    };
+    assert(launcher::download_cover(base + "c.png", dir / "got" / "c.png", error, made) == launcher::Downloaded::Got);
+    assert(std::filesystem::file_size(dir / "got" / "c.png") == 12);
+    assert(!std::filesystem::exists(dir / "got" / "c.png.part") && !std::filesystem::exists(dir / "got" / "c.png.made"));
+    const auto fails = [](const std::filesystem::path&, const std::filesystem::path& to, std::string& why) {
+        std::ofstream(to) << "half";
+        why = "not a picture that could be read";
+        return false;
+    };
+    assert(launcher::download_cover(base + "c.png", dir / "got" / "d.png", error, fails) == launcher::Downloaded::NotFound);
+    assert(!std::filesystem::exists(dir / "got" / "d.png") && !std::filesystem::exists(dir / "got" / "d.png.made"));
     std::filesystem::remove_all(dir);
-    std::cout << "ok: a downloaded cover kept only if it is a PNG\n";
+    std::cout << "ok: a downloaded cover kept only if it is a PNG, or a JPEG made one\n";
 }
