@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Sliders** (`MenuFeature::slider`, settings.h's `kFeatureSlider`): a feature that is a choice may be drawn as a slider,
+  in the menu (a track filled up to its knob, the value before it; a click on the track puts the knob there) and on the
+  launcher's Features page (dragged, or moved with Left and Right, which then stay on it rather than going to the
+  sidebar). Its first choice, the usual one, is at the right end, so a Volume whose usual setting is 100% can be one.
+  Left goes on to the later choices and Right back, stopping at the ends; Confirm leaves it as it is.
 - **Launcher: covers kept as JPEGs**: a cover that is a JPEG (some in libretro's thumbnails are, though named .png: Akai
   Katana's in MAME's) is downloaded and made a PNG, which the tiles and the games' Side art read; it was skipped as not a
   PNG, and the tile showed the title screen. A cover named by its whole address may end in .jpg or .jpeg (one from
