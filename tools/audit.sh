@@ -22,8 +22,9 @@ grep_files() { grep -v -e '^tools/audit\.sh$' -e '^src/lzma/' "$LIST" | tr '\n' 
 check "no game or archive file types" "$(grep -v '^tests/archives/' "$LIST" | grep -iE '\.(smc|sfc|nes|gb|gbc|gba|n64|z64|gen|bin|cue|iso|chd|gdi|wad|dol|rel|nds|3ds|xbe|xiso|zip|7z|rar|key|sav|srm|state|eep|rom)$' || true)"
 # (and launcher/flags.png, the country flags from flag-icons: THIRD_PARTY_NOTICES.md)
 check "no pictures but those of the menu and the launcher themselves, and the flags" "$(grep -iE '\.(png|jpe?g|gif|bmp|ppm|webp)$' "$LIST" | grep -vE '^docs/(menu|menu-page|menu-tabs|menu-crt|launcher)\.png$' | grep -vx 'launcher/flags\.png' || true)"
-# (the published checksums of the libraries the launcher's build downloads are not keys)
-check "no key-like hex strings (32 digits or more)" "$(grep_files '\b[0-9a-fA-F]{32,}\b' | grep -vE 'URL_HASH SHA256=[0-9a-f]{64}$' || true)"
+# (the published checksums of the libraries the launcher's build downloads are not keys, nor the commits a library is
+# pinned at in its GitHub archive's address, one with no release: stb)
+check "no key-like hex strings (32 digits or more)" "$(grep_files '\b[0-9a-fA-F]{32,}\b' | grep -vE 'URL_HASH SHA256=[0-9a-f]{64}$' | grep -vE 'https://(github\.com/[^/ ]+/[^/ ]+/archive/[0-9a-f]{40}\.tar\.gz|codeload\.github\.com/[^/ ]+/[^/ ]+/tar\.gz/[0-9a-f]{40})$' || true)"
 check "no home folder paths" "$(grep_files -e '/Users/' -e '/home/[a-z]' -e 'C:\\\\Users' || true)"
 check "no private session links or private network addresses" "$(grep_files -e 'claude\.ai/code/session' -e '\b192\.168\.[0-9]+\.[0-9]+' -e '\b10\.[0-9]+\.[0-9]+\.[0-9]+\b' || true)"
 check "no file over 256 KB" "$(tr '\n' '\0' < "$LIST" | xargs -0 find 2>/dev/null -prune -type f -size +256k || true)"
