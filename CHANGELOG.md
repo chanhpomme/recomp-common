@@ -5,6 +5,13 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: Big Picture shows the game playing** (`src/preview_frames.h`, `launcher/src/preview.cpp`,
+  `launcher/src/clips.cpp`): a collection that gives `Collection::preview_argument` has the game shown run unseen and
+  unheard in its attract show half a second after it is chosen, its frames sent down the program's output and drawn in
+  place of the still picture (no controls, nothing saved; ended when another game is chosen, a game is played or Big
+  Picture is left; `[big_picture] live=0` turns it off). With `Collection::clip_argument` the Tools tab gets Videos for
+  Big Picture: half a minute of each game's show made once (`big-picture.clip` in its folder, JPEG frames, about 15 MB),
+  played the moment the game is chosen, before the live one would start.
 - **Launcher: Big Picture** (`launcher/src/big_picture.cpp`; a collection's): the games alone, full screen, for a TV or
   a cabinet, with a stick and buttons alone. One row of games: left and right choose one, up and down (or B, or player
   1's Button 2) its version, A, Start, Enter, player 1's Button 1 or a click plays it; Esc, Back or Guide go to the
