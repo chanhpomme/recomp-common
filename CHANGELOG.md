@@ -5,6 +5,18 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: Big Picture** (`launcher/src/big_picture.cpp`; a collection's): the games alone, full screen, for a TV or
+  a cabinet, with a stick and buttons alone. One row of games: left and right choose one, up and down (or B, or player
+  1's Button 2) its version, A, Start, Enter, player 1's Button 1 or a click plays it; Esc, Back or Guide go to the
+  launcher's pages. On a screen wider than tall the game's picture is at the right at its own shape, its title, name
+  and versions at the left; taller than wide (a cabinet's monitor on its side) the picture is across the top. The
+  picture is the game's last screen (`picture.png`), else its newest screenshot, else its title screen
+  (`Collection::title_picture`). The mouse pointer is hidden. Opened from the Big Picture button at the top right, the
+  Start up card's Open in Big Picture (`[launcher] big_picture`) or `--big-picture`; the game shown is kept
+  (`[big_picture] game`), the version chosen is the Library's (`[games] version.<id>`).
+- **Esc quits a game started from Big Picture** (`menu_sdl.h` `EscQuits`, `RECOMP_ESC_QUITS`): the launcher sets it for
+  the games it starts from Big Picture, and a port asks it before `MenuKey`: Esc with the menu closed quits back to Big
+  Picture. F1, Tab, Guide, Start and Back together and the player's own menu button still open the menu.
 - **Launcher: Tate/Yoko filter** (`CollectionGame::orientation`): a collection whose games say how their monitor stood
   ("Tate", on its side, or "Yoko") has a Screen choice on the Games page and a SCREEN row of pills in the Library's
   Filter & Sort, as the hardware has, kept in `launcher.ini` (`[games] orientation`).
