@@ -9905,9 +9905,9 @@ void App::library_grid(float width) {
                     ImGui::PopID();
                 }
             }
-            // Card size: the games' tiles small (as they always were), medium or large ([games] card_size)
+            // Card size: the games' tiles extra small, small (as they always were), medium or large ([games] card_size)
             {
-                static const char* const kSizes[][2] = {{"", "Small"}, {"medium", "Medium"}, {"large", "Large"}};
+                static const char* const kSizes[][2] = {{"xsmall", "Extra small"}, {"", "Small"}, {"medium", "Medium"}, {"large", "Large"}};
                 const std::string size = prefs_.get("games", "card_size");
                 heading("CARD SIZE");
                 for (const auto& one : kSizes) {
@@ -10058,16 +10058,20 @@ void App::library_grid(float width) {
     {
         const float gap = px(14);
         // (the narrowest a tile may be: Small, as tiles always were, then Medium and Large ([games] card_size); a Large tile
-        // fills a column alone where two would not fit)
+        // fills a column alone where two would not fit. Extra small: many to a row, for a short screen (a phone held
+        // sideways, where covers' tall tiles showed a row or two at a time); only the name and how it stands under it.)
         const std::string card_size = prefs_.get("games", "card_size");
+        const bool tiny = card_size == "xsmall";
         // (with Pictures > Cover, tall tiles: a cover's 2:3, narrower so as many show)
         const bool covers = cover_pictures();
-        const float least = covers ? (card_size == "large" ? px(300) : card_size == "medium" ? px(220) : px(160))
-                                   : (card_size == "large" ? px(440) : card_size == "medium" ? px(320) : px(230));
-        const int columns = std::max(card_size.empty() ? 2 : 1, static_cast<int>((grid - px(12) + gap) / (least + gap)));
+        const float least = covers ? (card_size == "large" ? px(300) : card_size == "medium" ? px(220) : tiny ? px(96) : px(160))
+                                   : (card_size == "large" ? px(440) : card_size == "medium" ? px(320) : tiny ? px(150) : px(230));
+        const int columns = std::max(tiny ? 3 : card_size.empty() ? 2 : 1, static_cast<int>((grid - px(12) + gap) / (least + gap)));
         const float tile_w = std::floor((grid - px(12) - gap * (columns - 1)) / columns);
         const float picture_h = std::round(tile_w * (covers ? 1.5f : 0.58f));
-        const float tile_h = picture_h + px(78);  // (under the picture: its name, its series, how it stands)
+        // (under the picture: its name, its series, how it stands; Extra small: its name smaller, and how it stands)
+        const float name_size = tiny ? 14.0f : 18.0f;
+        const float tile_h = picture_h + (tiny ? px(50) : px(78));
         const ImVec2 origin = ImGui::GetCursorScreenPos() + ImVec2(px(4), px(4));
         ImDrawList* draw = ImGui::GetWindowDrawList();
         for (size_t k = 0; k < games.size(); k++) {
@@ -10209,11 +10213,14 @@ void App::library_grid(float width) {
                     (slots_[other]->version ? versions : mods)++;
                 }
                 float x = px(8);
-                if (versions > 0) {
+                if (tiny && versions + mods > 0) {
+                    // (Extra small: one short badge, clear of the star)
+                    pill(pic_min + ImVec2(x, px(8)), ("+" + std::to_string(versions + mods)).c_str(), p.text);
+                } else if (versions > 0) {
                     const std::string label = versions == 1 ? std::string(Tr("+1 version")) : TrFormat("+{} versions", {std::to_string(versions)});
                     x += pill(pic_min + ImVec2(x, px(8)), label.c_str(), p.text) + px(6);
                 }
-                if (mods > 0) {
+                if (mods > 0 && !tiny) {
                     const std::string label = mods == 1 ? std::string(Tr("+1 mod")) : TrFormat("+{} mods", {std::to_string(mods)});
                     pill(pic_min + ImVec2(x, px(8)), label.c_str(), p.text);
                 }
@@ -10221,9 +10228,10 @@ void App::library_grid(float width) {
             // Under the picture: its name, its series, and how it stands
             float y = picture_h + px(10);
             ImGui::SetCursorScreenPos(at + ImVec2(px(12), y));
-            ui::text(ui::fit_end(game.name, Font::Semibold, 18.0f, tile_w - px(24)).c_str(), Font::Semibold, 18.0f, usable ? p.text : p.secondary);
-            y += ui::text_size("A", Font::Semibold, 18.0f).y + px(6);
-            if (!one.series.empty()) {
+            ui::text(ui::fit_end(game.name, Font::Semibold, name_size, tile_w - px(24)).c_str(), Font::Semibold, name_size,
+                     usable ? p.text : p.secondary);
+            y += ui::text_size("A", Font::Semibold, name_size).y + px(tiny ? 2 : 6);
+            if (!one.series.empty() && !tiny) {
                 ImGui::SetCursorScreenPos(at + ImVec2(px(12), y));
                 const std::string series = TrFormat("Series: {}", {one.series});
                 ui::text(ui::fit_end(series, Font::Regular, ui::size::kDetail, tile_w - px(24)).c_str(), Font::Regular, ui::size::kDetail,
