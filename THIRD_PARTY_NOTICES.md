@@ -69,7 +69,7 @@ is configured and checks its published SHA-256.
   otherwise it is built in statically). **zlib License**. Copyright (C) 1997-2026 Sam Lantinga.
 - **Dear ImGui 1.92.9b:** user interface, compiled into the launcher. **MIT License**.
   Copyright (c) 2014-2026 Omar Cornut.
-- **stb_image 2.34 (its JPEG reader alone) and stb_image_write 1.16 (its JPEG writer alone):** a cover kept as a JPEG
+- **stb_image 2.34 (its JPEG reader alone) and stb_image_write 1.19 (its JPEG writer alone):** a cover kept as a JPEG
   read, to be kept as a PNG, and Big Picture's videos written and played (`launcher/src/clips.cpp`); compiled into the
   launcher. **Public domain (Unlicense)**, or **MIT License**, at the user's choice. Copyright (c) 2017 Sean Barrett.
 - **Inter 4.1 (Regular and SemiBold):** the font, **compiled into the launcher program**.
