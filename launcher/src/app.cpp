@@ -238,7 +238,7 @@ const launcher::Description& the_description() {
 // Who a game is, as the launcher keeps it: a port's one game, or one of a collection's.
 struct Target {
     const launcher::Description* about = nullptr;
-    std::string id, name, folder_name, exe, genre, series, released, hardware, orientation, mod_of, file_section = "game", video_section = "video"; // (folder_name: its folder's, a collection's game's)
+    std::string id, name, folder_name, exe, genre, series, released, added, hardware, orientation, mod_of, file_section = "game", video_section = "video"; // (folder_name: its folder's, a collection's game's)
     bool version = false;
     std::string mod_author, mod_url;
     std::string cover_name;  // (CollectionGame::cover_name, or "")
@@ -279,6 +279,7 @@ std::vector<Target> targets() {
             target.genre = game.genre ? game.genre : "";
             target.cover_name = game.cover_name ? game.cover_name : "";
             target.released = game.released ? game.released : "";
+            target.added = game.added ? game.added : "";
             target.hardware = game.hardware ? game.hardware : "";
             target.orientation = game.orientation ? game.orientation : "";
             target.mod_of = game.mod_of ? game.mod_of : "";
@@ -922,6 +923,7 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
         slot->genre = target.genre;
         slot->cover_name = target.cover_name;
         slot->released = target.released;
+        slot->added = target.added;
         slot->hardware = target.hardware;
         slot->orientation = target.orientation;
         slot->mod_of = target.mod_of;
@@ -1194,7 +1196,7 @@ std::vector<size_t> App::titled() const {
 
 std::string App::sort_by() const {
     const std::string by = prefs_.get("games", "sort");
-    return by == "name" || by == "released" ? by : std::string();
+    return by == "name" || by == "released" || by == "added" ? by : std::string();
 }
 
 std::vector<std::string> App::hardwares() const {
@@ -1406,7 +1408,8 @@ void App::load_order() {
             order_.push_back(which);
         }
     }
-    // (sorted: by name, or by when they came out, the unknown last; each series where its first game falls)
+    // (sorted: by name, by when they came out, or by when they were added to the collection, the newest first; the
+    // unknown last; each series where its first game falls)
     const std::string by = sort_by();
     auto lower = [](std::string s) {
         std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
@@ -1421,6 +1424,14 @@ void App::load_order() {
                 return y.empty();
             }
             return x != y ? x < y : lower(slots_[a]->name) < lower(slots_[b]->name);
+        });
+    } else if (by == "added") {
+        std::stable_sort(order_.begin(), order_.end(), [&](size_t a, size_t b) {
+            const std::string &x = slots_[a]->added, &y = slots_[b]->added;
+            if (x.empty() != y.empty()) {
+                return y.empty();
+            }
+            return x != y ? x > y : lower(slots_[a]->name) < lower(slots_[b]->name);
         });
     }
     group_order();
@@ -5683,13 +5694,13 @@ void App::library_page(float width) {
     bool first = true;
     // The games' order: the player's own (dragged in the sidebar), by name, or by when they came out
     {
-        static const std::vector<std::string> kSorts = {"Your order", "Name", "Release date"};
+        static const std::vector<std::string> kSorts = {"Your order", "Name", "Release date", "Date added"};
         const std::string by = sort_by();
-        int chosen = by == "name" ? 1 : by == "released" ? 2 : 0;
+        int chosen = by == "name" ? 1 : by == "released" ? 2 : by == "added" ? 3 : 0;
         row(width, "Sort", "The order of the games here and in the sidebar. Dragging a game in the sidebar makes the order shown your own.", 190.0f, 36.0f, [&] {
             if (ui::dropdown("##sort", kSorts, chosen, 190.0f)) {
                 keep_page([&] {
-                    prefs_.set("games", "sort", chosen == 1 ? "name" : chosen == 2 ? "released" : "");
+                    prefs_.set("games", "sort", chosen == 1 ? "name" : chosen == 2 ? "released" : chosen == 3 ? "added" : "");
                     prefs_.save();
                     load_order();
                 });
@@ -9522,16 +9533,18 @@ std::string App::short_name(size_t which) const {
 }
 
 // The Library's order (launcher.ini [games] library_sort): "" the collection's (each series together, as order_ has
-// it), "name" or "played" (by its log's time; never played last); library_sort_down=1 the other way. A game's mods stay
+// it), "name", "played" (by its log's time; never played last) or "added" (when it was added to the collection, the
+// newest first; not known last); library_sort_down=1 the other way. A game's mods stay
 // right after it.
 std::string App::library_sort_by() const {
     const std::string by = prefs_.get("games", "library_sort");
-    return by == "name" || by == "played" ? by : std::string();
+    return by == "name" || by == "played" || by == "added" ? by : std::string();
 }
 
 bool App::library_sort_down() const {
     const std::string down = prefs_.get("games", "library_sort_down");
-    return down.empty() ? library_sort_by() == "played" : down == "1";
+    const std::string by = library_sort_by();
+    return down.empty() ? by == "played" || by == "added" : down == "1";
 }
 
 void App::library_sort(std::vector<size_t>& games) {
@@ -9590,6 +9603,13 @@ void App::library_sort(std::vector<size_t>& games) {
             }
             if (p != q) {
                 return down ? p > q : p < q;
+            }
+        } else if (by == "added") {
+            if (x.added.empty() != y.added.empty()) {
+                return y.added.empty();
+            }
+            if (x.added != y.added) {
+                return down ? x.added > y.added : x.added < y.added;
             }
         } else if (lower(x.name) != lower(y.name)) {
             return down ? lower(x.name) > lower(y.name) : lower(x.name) < lower(y.name);
@@ -9845,7 +9865,7 @@ void App::library_grid(float width) {
             }
             // Sort: the collection's order (each series together), by name, by when last played;
             // the chosen one pressed again goes the other way (its caret: up ascending, down descending)
-            static const char* const kSorts[][2] = {{"", "Series"}, {"name", "Name"}, {"played", "Last played"}};
+            static const char* const kSorts[][2] = {{"", "Series"}, {"name", "Name"}, {"played", "Last played"}, {"added", "Date added"}};
             const std::string sort = library_sort_by();
             const bool down = library_sort_down();
             heading("SORT");
@@ -9853,8 +9873,8 @@ void App::library_grid(float width) {
                 ImGui::PushID(one[0]);
                 const bool chosen = sort == one[0];
                 if (pill("##sort", Tr(one[1]), chosen, *one[0] ? (chosen ? (down ? 1 : 0) : -1) : -1)) {
-                    // (another sort: its own first way, Last played the latest first; the same: the other way)
-                    const bool now_down = chosen ? !down : std::string(one[0]) == "played";
+                    // (another sort: its own first way, Last played and Date added the latest first; the same: the other way)
+                    const bool now_down = chosen ? !down : std::string(one[0]) == "played" || std::string(one[0]) == "added";
                     prefs_.set("games", "library_sort", one[0]);
                     prefs_.set("games", "library_sort_down", now_down ? "1" : "0");
                     prefs_.save();
