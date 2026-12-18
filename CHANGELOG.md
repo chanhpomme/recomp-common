@@ -5,6 +5,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: sort by Date added** (`launcher/src/launcher.h`, `app.cpp`): `CollectionGame::added` ("YYYY-MM-DD", the day
+  the game went into the port) gives the sidebar's Sort a **Date added** choice (`[games] sort=added`) and the Library's
+  Filter & Sort a **Date added** pill (`library_sort=added`), the newest first, pressed again the oldest first; games
+  with no date last.
 - **Launcher: Big Picture shows the game playing** (`src/preview_frames.h`, `launcher/src/preview.cpp`,
   `launcher/src/clips.cpp`): a collection that gives `Collection::preview_argument` has the game shown run unseen and
   unheard in its attract show half a second after it is chosen, its frames sent down the program's output and drawn in
