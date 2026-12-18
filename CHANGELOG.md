@@ -5,6 +5,15 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: Tate/Yoko filter** (`CollectionGame::orientation`): a collection whose games say how their monitor stood
+  ("Tate", on its side, or "Yoko") has a Screen choice on the Games page and a SCREEN row of pills in the Library's
+  Filter & Sort, as the hardware has, kept in `launcher.ini` (`[games] orientation`).
+- **Open the menu from any key or button** (`launcher/src/bindings.h` `kMenuAction`, `MenuActionHeld`): an action a
+  port puts in its table before Quit to launcher, given a key or button on the Controllers page (nothing until then):
+  it opens and closes the in-game menu besides Esc, F1 and the gamepad's, for an arcade cabinet's spare button.
+- **Hide the mouse pointer** (Controllers page; `[launcher] hide_pointer`, `RECOMP_HIDE_POINTER`; `idle_cursor.h`):
+  in the games the pointer stays hidden even when the mouse moves, shown only while the in-game menu is open (or
+  whatever else the port keeps it for). Off, as before: hidden after two seconds still.
 - **Launcher: covers kept as JPEGs**: a cover that is a JPEG (some in libretro's thumbnails are, though named .png: Akai
   Katana's in MAME's) is downloaded and made a PNG, which the tiles and the games' Side art read; it was skipped as not a
   PNG, and the tile showed the title screen. A cover named by its whole address may end in .jpg or .jpeg (one from
