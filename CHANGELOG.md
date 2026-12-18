@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: matches on this network** (`launcher/src/online.h`: `LanBeacon`, `LanListener`): a host's game says what
+  it is hosting by a UDP broadcast (port 7846) every second while it waits, and the Online page lists those matches
+  under On this network, each joined straight at its address: no online service and no internet needed (cps2recomp
+  #751). The page's join box takes the host's address as well as a code, asking the game there what it hosts. A port's
+  game sends `lan_words` through a `LanBeacon` and answers a `kLanAsk` at its game's port with the same words.
 - **Launcher: sort by Date added** (`launcher/src/launcher.h`, `app.cpp`): `CollectionGame::added` ("YYYY-MM-DD", the day
   the game went into the port) gives the sidebar's Sort a **Date added** choice (`[games] sort=added`) and the Library's
   Filter & Sort a **Date added** pill (`library_sort=added`), the newest first, pressed again the oldest first; games
