@@ -4326,6 +4326,7 @@ void App::online_page(float width) {
         ImGui::PopID();
     }
     list.end();
+    lan_card(width);
     // Host a match: the game, and the host's choices for the match (the set's format...), first of what can be set
     ui::gap(24);
     layout::label("HOST A MATCH");
@@ -4515,6 +4516,35 @@ void App::you_card(float width) {
 // Join with a code: only for a match its host kept out of the lobby (the lobby's own join with their buttons), so folded
 // away at the bottom of the page; which game the code is for, asked of the service, and that game started with it
 void App::join_code_card(float width) {
+    // (an address typed: the host's answer, its game and version, as a code's lookup gives them; or none in time)
+    if (join_asked_) {
+        launcher::LanMatch match;
+        if (lan_.heard(join_host_, join_asked_, match)) {
+            join_asked_ = 0;
+            join_needs_ = -1;
+            join_said_.clear();
+            size_t which = slots_.size();
+            for (size_t n = 0; n < slots_.size(); n++) {
+                if (slots_[n]->id == match.game) {
+                    which = n;
+                }
+            }
+            const std::string title = match.title.empty() ? match.game : match.title;
+            if (!version_matches(match.version)) {
+                join_said_ = TrFormat("That match is on version {}, and you have {}: both need the same version.", {match.version, own_version()});
+            } else if (which < slots_.size() && can_play(which)) {
+                play(which, join_arguments(slots_[which]->about->online, join_host_ + ":" + std::to_string(join_port_)));
+            } else if (which < slots_.size()) {
+                join_said_ = TrFormat("That's a {} match: add your {} to join it.", {slots_[which]->name, Tr(collection_->file_name)});
+                join_needs_ = static_cast<int>(which);
+            } else {
+                join_said_ = TrFormat("That's a {} match, which your version of {} hasn't: update to play it.", {title, LAUNCHER_GAME_NAME});
+            }
+        } else if (launcher::lan_now() - join_asked_ > 3000) {
+            join_asked_ = 0;
+            join_said_ = "No match is waiting at that address. Is its host's game waiting for players, on the same version as yours?";
+        }
+    }
     if (join_lookup_.valid() && join_lookup_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         const launcher::CodeLookup found = join_lookup_.get();
         join_needs_ = -1;
@@ -4545,12 +4575,12 @@ void App::join_code_card(float width) {
     ui::gap(24);
     // (open when the player has a code typed, or a lookup said something)
     if (!join_code_open_ && !join_code_[0] && join_said_.empty()) {
-        if (ui::button("Have a code for an unlisted match?", Kind::Ghost, 0.0f)) {
+        if (ui::button("Have a code or an address for a match?", Kind::Ghost, 0.0f)) {
             join_code_open_ = true;
         }
         return;
     }
-    layout::label("JOIN WITH A CODE");
+    layout::label("JOIN WITH A CODE OR AN ADDRESS");
     Card join(width);
     // (its letters and digits, and dashes: it goes at the end of a URL)
     std::string code;
@@ -4559,10 +4589,18 @@ void App::join_code_card(float width) {
             code += *c;
         }
     }
-    const bool asking = join_lookup_.valid();
-    row(width, "Code", join_said_.empty() ? "Only for a match its host kept out of the lobby: the matches above join with their own button." : join_said_.c_str(), 330.0f, 36.0f,
+    // (or the host's address, on this network or one forwarded to it: 192.168.1.20, or with :PORT)
+    std::string host;
+    int port = slots_.empty() || !slots_[0]->about->online.port ? 7845 : slots_[0]->about->online.port;
+    const bool address = launcher::lan_address(join_code_, host, port);
+    const bool asking = join_lookup_.valid() || join_asked_;
+    row(width, "Code or address",
+        join_said_.empty() ? "A code, for a match its host kept out of the lobby; or the host's address, as their game shows it while it waits, "
+                             "for a match on this network that isn't listed above."
+                           : join_said_.c_str(),
+        330.0f, 36.0f,
         [&] {
-            if (ui::text_field("##join_code", join_code_, sizeof(join_code_), "The host's code", 190.0f)) {
+            if (ui::text_field("##join_code", join_code_, sizeof(join_code_), "Code or address", 190.0f)) {
                 join_said_.clear();
                 join_needs_ = -1;
             }
@@ -4575,8 +4613,15 @@ void App::join_code_card(float width) {
                         choose_game_file(static_cast<size_t>(join_needs_));
                     }
                 }
-            } else if (ui::button(asking ? "Joining…" : "Join", Kind::Secondary, 130.0f, !asking && !code.empty())) {
-                join_lookup_ = std::async(std::launch::async, [url = std::string(collection_->code_lookup) + code] { return launcher::lookup_code(url); });
+            } else if (ui::button(asking ? "Joining…" : "Join", Kind::Secondary, 130.0f, !asking && (address || !code.empty()))) {
+                if (address) {
+                    join_host_ = host;
+                    join_port_ = port;
+                    join_asked_ = launcher::lan_now();
+                    lan_.ask(host, port);
+                } else {
+                    join_lookup_ = std::async(std::launch::async, [url = std::string(collection_->code_lookup) + code] { return launcher::lookup_code(url); });
+                }
             }
         });
     join.end();
@@ -5242,6 +5287,90 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
 }
 
 // The lobby's open matches for the game, fetched every few seconds while they are shown (online_every)
+void App::lan_card(float width, size_t only) {
+    const ui::Palette& p = ui::palette();
+    std::vector<launcher::LanMatch> found;
+    for (const launcher::LanMatch& match : lan_.matches()) {
+        if (only == SIZE_MAX || slots_[only]->id == match.game || (!collection_ && about_.online.game && match.game == about_.online.game)) {
+            found.push_back(match);
+        }
+    }
+    if (found.empty() && !lobby_failed_) {
+        return;
+    }
+    ui::gap(24);
+    live_label("ON THIS NETWORK", width, found.empty());
+    ui::text("Matches hosted on a computer on your network, joined straight to it: no internet needed.", Font::Regular, ui::size::kDetail,
+             p.secondary, width);
+    ui::gap(10);
+    const auto slot_of = [&](const launcher::LanMatch& match) {
+        if (only != SIZE_MAX) {
+            return only;
+        }
+        for (size_t which = 0; which < slots_.size(); which++) {
+            if (slots_[which]->id == match.game) {
+                return which;
+            }
+        }
+        return slots_.size();
+    };
+    bool any = false;
+    for (const launcher::LanMatch& match : found) {
+        const size_t which = slot_of(match);
+        any = any || (which < slots_.size() && can_play(which) && version_matches(match.version));
+    }
+    Card card(width, any);
+    if (found.empty()) {
+        empty_row(width, "None right now. A match hosted on this network shows here, a few seconds after.", true);
+    }
+    for (size_t n = 0; n < found.size(); n++) {
+        const launcher::LanMatch& match = found[n];
+        if (n > 0) {
+            inset_separator(width);
+        }
+        const size_t which = slot_of(match);
+        const bool have = which < slots_.size();
+        bool file = false;
+        if (have) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            file = !slots_[which]->checking && slots_[which]->file.usable();
+        }
+        const bool other = !version_matches(match.version);
+        const std::string game = have ? slots_[which]->name : match.title.empty() ? match.game : match.title;
+        std::string detail = (collection_ || !have ? game + ": " : std::string()) + match.address;
+        if (!match.version.empty()) {
+            detail += TrFormat(". Version {}", {match.version});
+        }
+        if (!have) {
+            detail += TrFormat(". Not in your version of {}.", {LAUNCHER_GAME_NAME});
+        } else if (other) {
+            detail += TrFormat(" (you have {}): both need the same version to play.", {own_version()});
+        } else if (!file) {
+            detail += TrFormat(". Add your {} {} to join.", {slots_[which]->name, Tr(collection_ ? collection_->file_name : "game file")});
+        }
+        const std::string name = match.name.empty() ? std::string(Tr("A match")) : match.name;
+        ImGui::PushID(static_cast<int>(n) + 4096);
+        row(
+            width, name.c_str(), detail.c_str(), 130.0f, 36.0f,
+            [&] {
+                if (have && !file && !other) {
+                    if (ui::button("Add…", Kind::Secondary, 130.0f, !slots_[which]->checking)) {
+                        if (ui::gamepad_in_use()) {
+                            open_browser(which, false);
+                        } else {
+                            choose_game_file(which);
+                        }
+                    }
+                } else if (ui::button("Join", Kind::Primary, 130.0f, have && !other && can_play(which) && !online_elsewhere(which))) {
+                    play(which, join_arguments(slots_[which]->about->online, match.address));
+                }
+            },
+            !have || other || !file);
+        ImGui::PopID();
+    }
+    card.end();
+}
+
 void App::lobby_card(size_t which, float width, bool ready) {
     const ui::Palette& p = ui::palette();
     Slot& one = *slots_[which];
@@ -5284,6 +5413,7 @@ void App::lobby_card(size_t which, float width, bool ready) {
         ImGui::PopID();
     }
     card.end();
+    lan_card(width, which);
 }
 
 void App::game_page(float width) {

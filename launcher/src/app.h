@@ -29,6 +29,8 @@
 #include "game_process.h"
 #include "launcher.h"
 #include "online.h"
+
+#include <cstdint>
 #include "own_shaders.h"
 #include "scene_page.h"
 #include "pad_setup.h"
@@ -397,6 +399,9 @@ private:
     bool spectators_on(const launcher::Online& online) const;
     int delay_chosen(const launcher::Online& online) const;
     void lobby_card(size_t which, float width, bool ready);
+    // The matches on this network (launcher::LanListener, no online service: cps2recomp #751), of every game, or of
+    // `only`'s; drawn when there are some, or when the online service can't be reached
+    void lan_card(float width, size_t only = SIZE_MAX);
     // The Online page (a collection with a lobby: Collection::lobby): host in the lobby in any game, and every game's
     // open matches
     void online_page(float width);
@@ -686,7 +691,12 @@ private:
     bool name_up_top_ = false;     // (no name when the page was first opened: its field at the top, until the launcher closes)
     std::future<launcher::CodeLookup> join_lookup_;
     std::string join_said_;
-    int join_needs_ = -1;  // (a game whose file must be chosen first: Add…)  // the player's name, as the lobby shows a match they host ([online] name)
+    int join_needs_ = -1;  // (a game whose file must be chosen first: Add…)
+    // (an address typed in place of a code: its host asked what it is hosting (launcher::LanListener::ask), and when)
+    std::string join_host_;
+    int join_port_ = 0;
+    uint64_t join_asked_ = 0;
+    launcher::LanListener lan_;  // the player's name, as the lobby shows a match they host ([online] name)
     // (the lobby's list: fetched every few seconds while the card is shown, on another thread)
     std::future<std::pair<bool, std::vector<launcher::OpenMatch>>> lobby_fetch_;
     std::vector<launcher::OpenMatch> lobby_;
