@@ -30,7 +30,7 @@ struct LanMatch {
     std::string version; // (the host's: joining needs the same)
     int protocol = 0;
     std::string name;    // (the host's, "" for none)
-    std::string address; // ("192.168.1.20:7845": the IP the words came from, and the game's port they say)
+    std::string address; // ("203.0.113.20:7845": the IP the words came from, and the game's port they say)
     int port = 0;
     int wanted = 1;      // (players still wanted)
     uint64_t heard = 0;  // (ms, a steady clock's)

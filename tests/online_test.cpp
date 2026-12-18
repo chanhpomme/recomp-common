@@ -39,20 +39,20 @@ int main() {
         host.wanted = 1;
         const std::string words = launcher::lan_words(host);
         launcher::LanMatch heard;
-        assert(launcher::lan_read(words.data(), words.size(), "192.168.1.20", heard));
+        assert(launcher::lan_read(words.data(), words.size(), "203.0.113.20", heard));
         assert(heard.game == "sfa3" && heard.title == host.title && heard.version == "2.7.0" && heard.protocol == 30);
-        assert(heard.address == "192.168.1.20:7845" && heard.name == "Linebreak" && heard.wanted == 1);
-        assert(!launcher::lan_read("RECOMP-LAN?", 11, "192.168.1.20", heard));
+        assert(heard.address == "203.0.113.20:7845" && heard.name == "Linebreak" && heard.wanted == 1);
+        assert(!launcher::lan_read("RECOMP-LAN?", 11, "203.0.113.20", heard));
         const std::string portless = "RECOMP-LAN 1\ngame=x\n";
-        assert(!launcher::lan_read(portless.data(), portless.size(), "192.168.1.20", heard));
+        assert(!launcher::lan_read(portless.data(), portless.size(), "203.0.113.20", heard));
         std::string at;
         int port = 7845;
         assert(!launcher::lan_address("K7Q-M2X", at, port) && !launcher::lan_address("K7QM2X", at, port));
-        assert(launcher::lan_address(" 192.168.1.20 ", at, port) && at == "192.168.1.20" && port == 7845);
-        assert(launcher::lan_address("192.168.1.20:9000", at, port) && at == "192.168.1.20" && port == 9000);
+        assert(launcher::lan_address(" 203.0.113.20 ", at, port) && at == "203.0.113.20" && port == 7845);
+        assert(launcher::lan_address("203.0.113.20:9000", at, port) && at == "203.0.113.20" && port == 9000);
         port = 7845;
         assert(launcher::lan_address("[fe80::1]:7000", at, port) && at == "fe80::1" && port == 7000);
-        assert(!launcher::lan_address("10.0.0.1:99999", at, port));
+        assert(!launcher::lan_address("203.0.113.1:99999", at, port));
         // (this machine's own match is left out, unless asked for at its address: as the host typed into the other
         // launcher, here both on one machine)
         launcher::LanListener one, two;

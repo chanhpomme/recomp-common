@@ -4589,7 +4589,7 @@ void App::join_code_card(float width) {
             code += *c;
         }
     }
-    // (or the host's address, on this network or one forwarded to it: 192.168.1.20, or with :PORT)
+    // (or the host's address, on this network or one forwarded to it: 203.0.113.20, or with :PORT)
     std::string host;
     int port = slots_.empty() || !slots_[0]->about->online.port ? 7845 : slots_[0]->about->online.port;
     const bool address = launcher::lan_address(join_code_, host, port);
