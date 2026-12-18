@@ -10127,7 +10127,9 @@ void App::library_grid(float width) {
             // (the star at the picture's top right: a press makes the game a favourite, or no longer one; the mouse's
             // only, a gamepad has the pane's)
             // (on a pixel's middle: the disc and the star's lines spread evenly round it)
-            const ImVec2 star_centre(std::round(at.x + tile_w - px(20)) + 0.5f, std::round(at.y + px(20)) + 0.5f);
+            // (Extra small: a smaller disc, nearer the corner, less of a small cover under it)
+            const float star_in = tiny ? px(15) : px(20);
+            const ImVec2 star_centre(std::round(at.x + tile_w - star_in) + 0.5f, std::round(at.y + star_in) + 0.5f);
             ImGui::SetCursorScreenPos(star_centre - ImVec2(px(16), px(16)));
             const bool star_pressed = ImGui::InvisibleButton("##star", ImVec2(px(32), px(32)));
             const bool star_hovered = ImGui::IsItemHovered();
@@ -10192,8 +10194,8 @@ void App::library_grid(float width) {
             {
                 // (the favourite's star, on a dark disc: filled for a favourite, an outline to make one)
                 const bool on = favorite(which);
-                draw->AddCircleFilled(star_centre, px(14), IM_COL32(8, 10, 14, star_hovered ? 230 : 200));
-                draw_star(draw, star_centre, px(9),
+                draw->AddCircleFilled(star_centre, tiny ? px(11) : px(14), IM_COL32(8, 10, 14, star_hovered ? 230 : 200));
+                draw_star(draw, star_centre, tiny ? px(7) : px(9),
                           on ? IM_COL32(255, 200, 60, 255) : IM_COL32(255, 255, 255, star_hovered ? 230 : 140), on);
             }
             if (!one.hardware.empty()) {
@@ -10233,8 +10235,9 @@ void App::library_grid(float width) {
             }
             // Under the picture: its name, its series, and how it stands
             float y = picture_h + px(10);
-            ImGui::SetCursorScreenPos(at + ImVec2(px(12), y));
-            ui::text(ui::fit_end(game.name, Font::Semibold, name_size, tile_w - px(24)).c_str(), Font::Semibold, name_size,
+            const float side = tiny ? px(7) : px(12);  // (the words' margin each side)
+            ImGui::SetCursorScreenPos(at + ImVec2(side, y));
+            ui::text(ui::fit_end(game.name, Font::Semibold, name_size, tile_w - 2 * side).c_str(), Font::Semibold, name_size,
                      usable ? p.text : p.secondary);
             y += ui::text_size("A", Font::Semibold, name_size).y + px(tiny ? 2 : 6);
             if (!one.series.empty() && !tiny) {
@@ -10245,8 +10248,8 @@ void App::library_grid(float width) {
                 y += px(22);
             }
             if (!status.empty()) {
-                ImGui::SetCursorScreenPos(at + ImVec2(px(12), y));
-                ui::text(ui::fit_end(status, Font::Regular, ui::size::kDetail, tile_w - px(24)).c_str(), Font::Regular, ui::size::kDetail,
+                ImGui::SetCursorScreenPos(at + ImVec2(side, y));
+                ui::text(ui::fit_end(status, Font::Regular, ui::size::kDetail, tile_w - 2 * side).c_str(), Font::Regular, ui::size::kDetail,
                          usable ? p.secondary : p.tertiary);
             }
             if (picked) {
