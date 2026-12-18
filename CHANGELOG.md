@@ -10,6 +10,38 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   under On this network, each joined straight at its address: no online service and no internet needed (cps2recomp
   #751). The page's join box takes the host's address as well as a code, asking the game there what it hosts. A port's
   game sends `lan_words` through a `LanBeacon` and answers a `kLanAsk` at its game's port with the same words.
+- **Launcher: sort by Date added** (`launcher/src/launcher.h`, `app.cpp`): `CollectionGame::added` ("YYYY-MM-DD", the day
+  the game went into the port) gives the sidebar's Sort a **Date added** choice (`[games] sort=added`) and the Library's
+  Filter & Sort a **Date added** pill (`library_sort=added`), the newest first, pressed again the oldest first; games
+  with no date last.
+- **Launcher: Big Picture shows the game playing** (`src/preview_frames.h`, `launcher/src/preview.cpp`,
+  `launcher/src/clips.cpp`): a collection that gives `Collection::preview_argument` has the game shown run unseen and
+  unheard in its attract show half a second after it is chosen, its frames sent down the program's output and drawn in
+  place of the still picture (no controls, nothing saved; ended when another game is chosen, a game is played or Big
+  Picture is left; `[big_picture] live=0` turns it off). With `Collection::clip_argument` the Tools tab gets Videos for
+  Big Picture: half a minute of each game's show made once (`big-picture.clip` in its folder, JPEG frames, about 15 MB),
+  played the moment the game is chosen, before the live one would start.
+- **Launcher: Big Picture** (`launcher/src/big_picture.cpp`; a collection's): the games alone, full screen, for a TV or
+  a cabinet, with a stick and buttons alone. One row of games: left and right choose one, up and down (or B, or player
+  1's Button 2) its version, A, Start, Enter, player 1's Button 1 or a click plays it; Esc, Back or Guide go to the
+  launcher's pages. On a screen wider than tall the game's picture is at the right at its own shape, its title, name
+  and versions at the left; taller than wide (a cabinet's monitor on its side) the picture is across the top. The
+  picture is the game's last screen (`picture.png`), else its newest screenshot, else its title screen
+  (`Collection::title_picture`). The mouse pointer is hidden. Opened from the Big Picture button at the top right, the
+  Start up card's Open in Big Picture (`[launcher] big_picture`) or `--big-picture`; the game shown is kept
+  (`[big_picture] game`), the version chosen is the Library's (`[games] version.<id>`).
+- **Esc quits a game started from Big Picture** (`menu_sdl.h` `EscQuits`, `RECOMP_ESC_QUITS`): the launcher sets it for
+  the games it starts from Big Picture, and a port asks it before `MenuKey`: Esc with the menu closed quits back to Big
+  Picture. F1, Tab, Guide, Start and Back together and the player's own menu button still open the menu.
+- **Launcher: Tate/Yoko filter** (`CollectionGame::orientation`): a collection whose games say how their monitor stood
+  ("Tate", on its side, or "Yoko") has a Screen choice on the Games page and a SCREEN row of pills in the Library's
+  Filter & Sort, as the hardware has, kept in `launcher.ini` (`[games] orientation`).
+- **Open the menu from any key or button** (`launcher/src/bindings.h` `kMenuAction`, `MenuActionHeld`): an action a
+  port puts in its table before Quit to launcher, given a key or button on the Controllers page (nothing until then):
+  it opens and closes the in-game menu besides Esc, F1 and the gamepad's, for an arcade cabinet's spare button.
+- **Hide the mouse pointer** (Controllers page; `[launcher] hide_pointer`, `RECOMP_HIDE_POINTER`; `idle_cursor.h`):
+  in the games the pointer stays hidden even when the mouse moves, shown only while the in-game menu is open (or
+  whatever else the port keeps it for). Off, as before: hidden after two seconds still.
 - **Launcher: covers kept as JPEGs**: a cover that is a JPEG (some in libretro's thumbnails are, though named .png: Akai
   Katana's in MAME's) is downloaded and made a PNG, which the tiles and the games' Side art read; it was skipped as not a
   PNG, and the tile showed the title screen. A cover named by its whole address may end in .jpg or .jpeg (one from
