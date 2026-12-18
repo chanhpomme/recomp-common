@@ -4398,6 +4398,7 @@ void App::online_page(float width) {
         ImGui::PopID();
     }
     list.end();
+    lan_card(width);
     // Host a match: the game, and the host's choices for the match (the set's format...), first of what can be set
     ui::gap(24);
     layout::label("HOST A MATCH");
@@ -4587,6 +4588,35 @@ void App::you_card(float width) {
 // Join with a code: only for a match its host kept out of the lobby (the lobby's own join with their buttons), so folded
 // away at the bottom of the page; which game the code is for, asked of the service, and that game started with it
 void App::join_code_card(float width) {
+    // (an address typed: the host's answer, its game and version, as a code's lookup gives them; or none in time)
+    if (join_asked_) {
+        launcher::LanMatch match;
+        if (lan_.heard(join_host_, join_asked_, match)) {
+            join_asked_ = 0;
+            join_needs_ = -1;
+            join_said_.clear();
+            size_t which = slots_.size();
+            for (size_t n = 0; n < slots_.size(); n++) {
+                if (slots_[n]->id == match.game) {
+                    which = n;
+                }
+            }
+            const std::string title = match.title.empty() ? match.game : match.title;
+            if (!version_matches(match.version)) {
+                join_said_ = TrFormat("That match is on version {}, and you have {}: both need the same version.", {match.version, own_version()});
+            } else if (which < slots_.size() && can_play(which)) {
+                play(which, join_arguments(slots_[which]->about->online, join_host_ + ":" + std::to_string(join_port_)));
+            } else if (which < slots_.size()) {
+                join_said_ = TrFormat("That's a {} match: add your {} to join it.", {slots_[which]->name, Tr(collection_->file_name)});
+                join_needs_ = static_cast<int>(which);
+            } else {
+                join_said_ = TrFormat("That's a {} match, which your version of {} hasn't: update to play it.", {title, LAUNCHER_GAME_NAME});
+            }
+        } else if (launcher::lan_now() - join_asked_ > 3000) {
+            join_asked_ = 0;
+            join_said_ = "No match is waiting at that address. Is its host's game waiting for players, on the same version as yours?";
+        }
+    }
     if (join_lookup_.valid() && join_lookup_.wait_for(std::chrono::seconds(0)) == std::future_status::ready) {
         const launcher::CodeLookup found = join_lookup_.get();
         join_needs_ = -1;
@@ -4617,12 +4647,12 @@ void App::join_code_card(float width) {
     ui::gap(24);
     // (open when the player has a code typed, or a lookup said something)
     if (!join_code_open_ && !join_code_[0] && join_said_.empty()) {
-        if (ui::button("Have a code for an unlisted match?", Kind::Ghost, 0.0f)) {
+        if (ui::button("Have a code or an address for a match?", Kind::Ghost, 0.0f)) {
             join_code_open_ = true;
         }
         return;
     }
-    layout::label("JOIN WITH A CODE");
+    layout::label("JOIN WITH A CODE OR AN ADDRESS");
     Card join(width);
     // (its letters and digits, and dashes: it goes at the end of a URL)
     std::string code;
@@ -4631,10 +4661,18 @@ void App::join_code_card(float width) {
             code += *c;
         }
     }
-    const bool asking = join_lookup_.valid();
-    row(width, "Code", join_said_.empty() ? "Only for a match its host kept out of the lobby: the matches above join with their own button." : join_said_.c_str(), 330.0f, 36.0f,
+    // (or the host's address, on this network or one forwarded to it: 203.0.113.20, or with :PORT)
+    std::string host;
+    int port = slots_.empty() || !slots_[0]->about->online.port ? 7845 : slots_[0]->about->online.port;
+    const bool address = launcher::lan_address(join_code_, host, port);
+    const bool asking = join_lookup_.valid() || join_asked_;
+    row(width, "Code or address",
+        join_said_.empty() ? "A code, for a match its host kept out of the lobby; or the host's address, as their game shows it while it waits, "
+                             "for a match on this network that isn't listed above."
+                           : join_said_.c_str(),
+        330.0f, 36.0f,
         [&] {
-            if (ui::text_field("##join_code", join_code_, sizeof(join_code_), "The host's code", 190.0f)) {
+            if (ui::text_field("##join_code", join_code_, sizeof(join_code_), "Code or address", 190.0f)) {
                 join_said_.clear();
                 join_needs_ = -1;
             }
@@ -4647,8 +4685,15 @@ void App::join_code_card(float width) {
                         choose_game_file(static_cast<size_t>(join_needs_));
                     }
                 }
-            } else if (ui::button(asking ? "Joining…" : "Join", Kind::Secondary, 130.0f, !asking && !code.empty())) {
-                join_lookup_ = std::async(std::launch::async, [url = std::string(collection_->code_lookup) + code] { return launcher::lookup_code(url); });
+            } else if (ui::button(asking ? "Joining…" : "Join", Kind::Secondary, 130.0f, !asking && (address || !code.empty()))) {
+                if (address) {
+                    join_host_ = host;
+                    join_port_ = port;
+                    join_asked_ = launcher::lan_now();
+                    lan_.ask(host, port);
+                } else {
+                    join_lookup_ = std::async(std::launch::async, [url = std::string(collection_->code_lookup) + code] { return launcher::lookup_code(url); });
+                }
             }
         });
     join.end();
@@ -5314,6 +5359,90 @@ void App::room_card(float width, const std::vector<size_t>& playable) {
 }
 
 // The lobby's open matches for the game, fetched every few seconds while they are shown (online_every)
+void App::lan_card(float width, size_t only) {
+    const ui::Palette& p = ui::palette();
+    std::vector<launcher::LanMatch> found;
+    for (const launcher::LanMatch& match : lan_.matches()) {
+        if (only == SIZE_MAX || slots_[only]->id == match.game || (!collection_ && about_.online.game && match.game == about_.online.game)) {
+            found.push_back(match);
+        }
+    }
+    if (found.empty() && !lobby_failed_) {
+        return;
+    }
+    ui::gap(24);
+    layout::label("ON THIS NETWORK"); // (heard as the hosts say it, every second: no refresh of its own)
+    ui::text("Matches hosted on a computer on your network, joined straight to it: no internet needed.", Font::Regular, ui::size::kDetail,
+             p.secondary, width);
+    ui::gap(10);
+    const auto slot_of = [&](const launcher::LanMatch& match) {
+        if (only != SIZE_MAX) {
+            return only;
+        }
+        for (size_t which = 0; which < slots_.size(); which++) {
+            if (slots_[which]->id == match.game) {
+                return which;
+            }
+        }
+        return slots_.size();
+    };
+    bool any = false;
+    for (const launcher::LanMatch& match : found) {
+        const size_t which = slot_of(match);
+        any = any || (which < slots_.size() && can_play(which) && version_matches(match.version));
+    }
+    Card card(width, any);
+    if (found.empty()) {
+        empty_row(width, "None right now. A match hosted on this network shows here, a few seconds after.", true);
+    }
+    for (size_t n = 0; n < found.size(); n++) {
+        const launcher::LanMatch& match = found[n];
+        if (n > 0) {
+            inset_separator(width);
+        }
+        const size_t which = slot_of(match);
+        const bool have = which < slots_.size();
+        bool file = false;
+        if (have) {
+            std::lock_guard<std::mutex> lock(mutex_);
+            file = !slots_[which]->checking && slots_[which]->file.usable();
+        }
+        const bool other = !version_matches(match.version);
+        const std::string game = have ? slots_[which]->name : match.title.empty() ? match.game : match.title;
+        std::string detail = (collection_ || !have ? game + ": " : std::string()) + match.address;
+        if (!match.version.empty()) {
+            detail += TrFormat(". Version {}", {match.version});
+        }
+        if (!have) {
+            detail += TrFormat(". Not in your version of {}.", {LAUNCHER_GAME_NAME});
+        } else if (other) {
+            detail += TrFormat(" (you have {}): both need the same version to play.", {own_version()});
+        } else if (!file) {
+            detail += TrFormat(". Add your {} {} to join.", {slots_[which]->name, Tr(collection_ ? collection_->file_name : "game file")});
+        }
+        const std::string name = match.name.empty() ? std::string(Tr("A match")) : match.name;
+        ImGui::PushID(static_cast<int>(n) + 4096);
+        row(
+            width, name.c_str(), detail.c_str(), 130.0f, 36.0f,
+            [&] {
+                if (have && !file && !other) {
+                    if (ui::button("Add…", Kind::Secondary, 130.0f, !slots_[which]->checking)) {
+                        if (ui::gamepad_in_use()) {
+                            open_browser(which, false);
+                        } else {
+                            choose_game_file(which);
+                        }
+                    }
+                } else if (ui::button("Join", Kind::Primary, 130.0f, have && !other && can_play(which) && !online_elsewhere(which))) {
+                    play(which, join_arguments(slots_[which]->about->online, match.address));
+                }
+            },
+            !have || other || !file);
+        ImGui::PopID();
+    }
+    card.end();
+}
+
 void App::lobby_card(size_t which, float width, bool ready) {
     const ui::Palette& p = ui::palette();
     Slot& one = *slots_[which];
@@ -5356,6 +5485,7 @@ void App::lobby_card(size_t which, float width, bool ready) {
         ImGui::PopID();
     }
     card.end();
+    lan_card(width, which);
 }
 
 void App::game_page(float width) {
@@ -9926,9 +10056,9 @@ void App::library_grid(float width) {
                     ImGui::PopID();
                 }
             }
-            // Card size: the games' tiles small (as they always were), medium or large ([games] card_size)
+            // Card size: the games' tiles extra small, small (as they always were), medium or large ([games] card_size)
             {
-                static const char* const kSizes[][2] = {{"", "Small"}, {"medium", "Medium"}, {"large", "Large"}};
+                static const char* const kSizes[][2] = {{"xsmall", "Extra small"}, {"", "Small"}, {"medium", "Medium"}, {"large", "Large"}};
                 const std::string size = prefs_.get("games", "card_size");
                 heading("CARD SIZE");
                 for (const auto& one : kSizes) {
@@ -10079,16 +10209,26 @@ void App::library_grid(float width) {
     {
         const float gap = px(14);
         // (the narrowest a tile may be: Small, as tiles always were, then Medium and Large ([games] card_size); a Large tile
-        // fills a column alone where two would not fit)
+        // fills a column alone where two would not fit. Extra small: many to a row, for a short screen (a phone held
+        // sideways, where covers' tall tiles showed a row or two at a time); only the name and how it stands under it.)
         const std::string card_size = prefs_.get("games", "card_size");
+        const bool tiny = card_size == "xsmall";
         // (with Pictures > Cover, tall tiles: a cover's 2:3, narrower so as many show)
         const bool covers = cover_pictures();
-        const float least = covers ? (card_size == "large" ? px(300) : card_size == "medium" ? px(220) : px(160))
-                                   : (card_size == "large" ? px(440) : card_size == "medium" ? px(320) : px(230));
-        const int columns = std::max(card_size.empty() ? 2 : 1, static_cast<int>((grid - px(12) + gap) / (least + gap)));
+        float least = covers ? (card_size == "large" ? px(300) : card_size == "medium" ? px(220) : tiny ? px(96) : px(160))
+                             : (card_size == "large" ? px(440) : card_size == "medium" ? px(320) : tiny ? px(150) : px(230));
+        if (tiny) {
+            // (and narrower still where two rows would not fit the grid's height, as on a short screen)
+            const float grid_h = beside ? avail : avail - pane_h - px(16);
+            const float two_rows = (grid_h - px(8) - gap) / 2 - px(50);
+            least = std::min(least, std::max(px(64), std::floor(two_rows / (covers ? 1.5f : 0.58f))));
+        }
+        const int columns = std::max(tiny ? 3 : card_size.empty() ? 2 : 1, static_cast<int>((grid - px(12) + gap) / (least + gap)));
         const float tile_w = std::floor((grid - px(12) - gap * (columns - 1)) / columns);
         const float picture_h = std::round(tile_w * (covers ? 1.5f : 0.58f));
-        const float tile_h = picture_h + px(78);  // (under the picture: its name, its series, how it stands)
+        // (under the picture: its name, its series, how it stands; Extra small: its name smaller, and how it stands)
+        const float name_size = tiny ? 14.0f : 18.0f;
+        const float tile_h = picture_h + (tiny ? px(50) : px(78));
         const ImVec2 origin = ImGui::GetCursorScreenPos() + ImVec2(px(4), px(4));
         ImDrawList* draw = ImGui::GetWindowDrawList();
         for (size_t k = 0; k < games.size(); k++) {
@@ -10138,7 +10278,9 @@ void App::library_grid(float width) {
             // (the star at the picture's top right: a press makes the game a favourite, or no longer one; the mouse's
             // only, a gamepad has the pane's)
             // (on a pixel's middle: the disc and the star's lines spread evenly round it)
-            const ImVec2 star_centre(std::round(at.x + tile_w - px(20)) + 0.5f, std::round(at.y + px(20)) + 0.5f);
+            // (Extra small: a smaller disc, nearer the corner, less of a small cover under it)
+            const float star_in = tiny ? px(15) : px(20);
+            const ImVec2 star_centre(std::round(at.x + tile_w - star_in) + 0.5f, std::round(at.y + star_in) + 0.5f);
             ImGui::SetCursorScreenPos(star_centre - ImVec2(px(16), px(16)));
             const bool star_pressed = ImGui::InvisibleButton("##star", ImVec2(px(32), px(32)));
             const bool star_hovered = ImGui::IsItemHovered();
@@ -10203,8 +10345,8 @@ void App::library_grid(float width) {
             {
                 // (the favourite's star, on a dark disc: filled for a favourite, an outline to make one)
                 const bool on = favorite(which);
-                draw->AddCircleFilled(star_centre, px(14), IM_COL32(8, 10, 14, star_hovered ? 230 : 200));
-                draw_star(draw, star_centre, px(9),
+                draw->AddCircleFilled(star_centre, tiny ? px(11) : px(14), IM_COL32(8, 10, 14, star_hovered ? 230 : 200));
+                draw_star(draw, star_centre, tiny ? px(7) : px(9),
                           on ? IM_COL32(255, 200, 60, 255) : IM_COL32(255, 255, 255, star_hovered ? 230 : 140), on);
             }
             if (!one.hardware.empty()) {
@@ -10230,21 +10372,26 @@ void App::library_grid(float width) {
                     (slots_[other]->version ? versions : mods)++;
                 }
                 float x = px(8);
-                if (versions > 0) {
+                if (tiny && versions + mods > 0) {
+                    // (Extra small: one short badge, clear of the star)
+                    pill(pic_min + ImVec2(x, px(8)), ("+" + std::to_string(versions + mods)).c_str(), p.text);
+                } else if (versions > 0) {
                     const std::string label = versions == 1 ? std::string(Tr("+1 version")) : TrFormat("+{} versions", {std::to_string(versions)});
                     x += pill(pic_min + ImVec2(x, px(8)), label.c_str(), p.text) + px(6);
                 }
-                if (mods > 0) {
+                if (mods > 0 && !tiny) {
                     const std::string label = mods == 1 ? std::string(Tr("+1 mod")) : TrFormat("+{} mods", {std::to_string(mods)});
                     pill(pic_min + ImVec2(x, px(8)), label.c_str(), p.text);
                 }
             }
             // Under the picture: its name, its series, and how it stands
             float y = picture_h + px(10);
-            ImGui::SetCursorScreenPos(at + ImVec2(px(12), y));
-            ui::text(ui::fit_end(game.name, Font::Semibold, 18.0f, tile_w - px(24)).c_str(), Font::Semibold, 18.0f, usable ? p.text : p.secondary);
-            y += ui::text_size("A", Font::Semibold, 18.0f).y + px(6);
-            if (!one.series.empty()) {
+            const float side = tiny ? px(7) : px(12);  // (the words' margin each side)
+            ImGui::SetCursorScreenPos(at + ImVec2(side, y));
+            ui::text(ui::fit_end(game.name, Font::Semibold, name_size, tile_w - 2 * side).c_str(), Font::Semibold, name_size,
+                     usable ? p.text : p.secondary);
+            y += ui::text_size("A", Font::Semibold, name_size).y + px(tiny ? 2 : 6);
+            if (!one.series.empty() && !tiny) {
                 ImGui::SetCursorScreenPos(at + ImVec2(px(12), y));
                 const std::string series = TrFormat("Series: {}", {one.series});
                 ui::text(ui::fit_end(series, Font::Regular, ui::size::kDetail, tile_w - px(24)).c_str(), Font::Regular, ui::size::kDetail,
@@ -10252,8 +10399,8 @@ void App::library_grid(float width) {
                 y += px(22);
             }
             if (!status.empty()) {
-                ImGui::SetCursorScreenPos(at + ImVec2(px(12), y));
-                ui::text(ui::fit_end(status, Font::Regular, ui::size::kDetail, tile_w - px(24)).c_str(), Font::Regular, ui::size::kDetail,
+                ImGui::SetCursorScreenPos(at + ImVec2(side, y));
+                ui::text(ui::fit_end(status, Font::Regular, ui::size::kDetail, tile_w - 2 * side).c_str(), Font::Regular, ui::size::kDetail,
                          usable ? p.secondary : p.tertiary);
             }
             if (picked) {
