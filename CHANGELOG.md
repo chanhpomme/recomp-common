@@ -5,6 +5,11 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Controllers: a lever read as the left stick** (`launcher/src/bindings.h` `LeftStickAnswer`): an arcade stick in its
+  PC or analog mode sends its lever as the left stick, and the Controllers page heard nothing when it was pushed for
+  Up, Down, Left or Right, so those never set. Pushed the way the direction waiting goes, it now ends the wait with a
+  note (the left stick moves it already; Set up buttons makes a lever the d-pad); pushed another way, it says the
+  stick can't be given to an action and keeps waiting. A port's own Controls page asks the same.
 - **Launcher: matches on this network** (`launcher/src/online.h`: `LanBeacon`, `LanListener`): a host's game says what
   it is hosting by a UDP broadcast (port 7846) every second while it waits, and the Online page lists those matches
   under On this network, each joined straight at its address: no online service and no internet needed (cps2recomp
