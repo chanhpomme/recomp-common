@@ -5299,7 +5299,7 @@ void App::lan_card(float width, size_t only) {
         return;
     }
     ui::gap(24);
-    live_label("ON THIS NETWORK", width, found.empty());
+    layout::label("ON THIS NETWORK"); // (heard as the hosts say it, every second: no refresh of its own)
     ui::text("Matches hosted on a computer on your network, joined straight to it: no internet needed.", Font::Regular, ui::size::kDetail,
              p.secondary, width);
     ui::gap(10);
