@@ -52,6 +52,11 @@ config.groups = {
 config.features = {{"Cheats", "Endless time", "The round's clock stands still."},
                    {"Cheats", "Health", "Whose health is kept full.", {"Off", "Player 1", "Both"}}};
 config.commands = {{"Training", "Training mode", "Straight to a practice round."}};
+// (a choice can be a slider, its first choice at the right end: a volume's 100%)
+config.features.push_back({"Sound", "Volume", "How loud.", {"100%", "75%", "50%", "25%", "0%"}});
+config.features.back().slider = true;
+// (a command can show what it has now at its row's right; a tab makes two columns, lined up down the page)
+config.commands.push_back({"Controls", "Jump", "Player 1's jump.", "Space\tA"});
 config.value = [](size_t feature) { return /* 0 = off, or which choice */ 0; };
 config.setValue = [](size_t feature, int value) { /* change it; write the settings file */ };
 

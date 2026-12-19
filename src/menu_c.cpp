@@ -45,10 +45,12 @@ void rmenu_configure(RMenu *menu, const RMenuConfig *c) {
         for (const char *const *choice = feature.choices; choice && *choice; choice++) {
             to.choices.push_back(*choice);
         }
+        to.slider = feature.slider != 0;
         config.features.push_back(std::move(to));
     }
     for (int i = 0; i < c->commandCount; i++) {
-        config.commands.push_back({Str(c->commands[i].category), Str(c->commands[i].title), Str(c->commands[i].description)});
+        const RMenuCommand &command = c->commands[i];
+        config.commands.push_back({Str(command.category), Str(command.title), Str(command.description), Str(command.value), command.lit != 0});
     }
     if (c->value) {
         config.value = [value = c->value, user = c->user](size_t feature) { return value(user, static_cast<int>(feature)); };

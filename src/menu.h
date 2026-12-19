@@ -89,6 +89,9 @@ struct MenuFeature {
     // choice shown as one, or not (any of them: a list of stages may have none that means off), and a row under it goes
     // through the favourites alone
     bool favourites = false;
+    // A choice drawn as a slider (settings.h's kFeatureSlider): the first choice at its right end, Left goes on to the
+    // later ones and Right back, stopping at the ends
+    bool slider = false;
 };
 
 // Something the game can do when asked: Chosen::Command with its place in MenuConfig::commands.
@@ -96,6 +99,10 @@ struct MenuCommand {
     std::string category; // the page it is on ("": the first page, where the Pages row is)
     std::string title;
     std::string description;
+    // What it has now, at the row's right as a feature's choice is ("": nothing), never translated (a key's name, a
+    // gamepad button's); a tab in it makes two columns, lined up down the page; lit: in the colour of an option that is on
+    std::string value = {};
+    bool lit = false;
 };
 
 // More about a page than its name, for the pages that need it. A page is a category of features and

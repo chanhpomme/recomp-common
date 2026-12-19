@@ -29,8 +29,9 @@ namespace {
     enum { kCoin = 3 };
 
     // Game (Speed, Mute, Free play, Insert coin, Weird >, Reset all options) · Display (Wide, Shader, Arcade monitor >) ·
-    // Training (Begin, Refills, Dummy >) · Cheats (Endless time) ; no Sound, Online, Modes, Stage or Capture
-    MenuConfig Config() {
+    // Training (Begin, Refills, Dummy >) · Cheats (Endless time) ; no Sound, Online, Modes, Stage or Capture. `more`: a
+    // Sound tab with a slider (Volume), and Training's commands with what they have now (MenuCommand::value)
+    MenuConfig Config(bool more = false) {
         using namespace recomp::layout;
         MenuConfig c;
         c.features = {
@@ -44,6 +45,13 @@ namespace {
             {"Weird", "Odd one", "On no page a tab has."},
         };
         c.commands = {{kTraining, "Begin", "Starts a session."}};
+        if (more) {
+            c.features.push_back({kSound, "Volume", "How loud.", {"100%", "75%", "50%", "25%", "0%"}});
+            c.features.back().slider = true;
+            c.commands[0].value = "Ready";
+            c.commands.push_back({kTraining, "Jump", "Player 1's jump.", "Up\tD-pad up", true});
+            c.commands.push_back({kTraining, "Punch", "Player 1's punch.", "J\tA"});
+        }
         c.pages = {{"Arcade monitor", kDisplay, ""}};
         Rows rows;
         rows.actions = {{MenuRow::Action, kCoin, kInsertCoin, "Puts a coin in."}};
@@ -340,6 +348,101 @@ int main() {
         Press(menu, {kMenuTabNext});
         CHECK(TabName(menu, config) == "Game"); // (gone again: past Cheats, around)
         puts("menu_tabs_test: power rows as they should be");
+    }
+    {
+        // A slider (MenuFeature::slider): its first choice at the right end, as a volume's 100% is. Left goes on to the
+        // later choices and Right back, stopping at the ends, and Confirm leaves it; Step the same; a click on its track
+        // puts the knob there (its right end the first choice)
+        const size_t volume = 8; // (after Config's eight)
+        g_values = {};
+        Menu menu;
+        menu.Configure(Config(true));
+        menu.Open();
+        Press(menu, {kMenuTabNext, kMenuTabNext});
+        CHECK(TabName(menu, config) == "Sound");
+        Press(menu, {kMenuLeft, kMenuLeft});
+        CHECK(g_values[volume] == 2);
+        Press(menu, {kMenuConfirm});
+        CHECK(g_values[volume] == 2);
+        Press(menu, {kMenuLeft, kMenuLeft, kMenuLeft});
+        CHECK(g_values[volume] == 4); // (no further than 0%)
+        Press(menu, {kMenuRight});
+        CHECK(g_values[volume] == 3);
+        Press(menu, {kMenuRight, kMenuRight, kMenuRight, kMenuRight});
+        CHECK(g_values[volume] == 0); // (no further than 100%)
+        CHECK(menu.Step(volume, -1) == "Volume: 75%" && g_values[volume] == 1);
+        CHECK(menu.Step(volume, 1) == "Volume: 100%");
+        CHECK(menu.Step(volume, 1) == "Volume: 100%" && g_values[volume] == 0);
+        // (the mouse. The row is under the tabs, the choices listed under it or beside it: from the bottom up, the
+        // highest line where a click changes it before the tabs is the row's; there, from the right, the first click
+        // that changes it is on the track's right end, and from the left on its left end)
+        const int width = 1152, height = 672;
+        std::vector<uint32_t> picture(static_cast<size_t>(width) * height);
+        g_values[volume] = 2;
+        menu.Draw(picture.data(), width, height);
+        int line = -1;
+        for (int y = height - 1; y >= 0 && menu.IsOpen() && TabName(menu, config) == "Sound"; y -= 2) {
+            for (int x = width - 1; x >= 0 && menu.IsOpen() && TabName(menu, config) == "Sound"; x -= 2) {
+                menu.Mouse(MenuMouse::Click, static_cast<float>(x), static_cast<float>(y));
+                if (g_values[volume] != 2) {
+                    line = y;
+                    g_values[volume] = 2;
+                    break;
+                }
+            }
+        }
+        if (!menu.IsOpen()) {
+            menu.Open();
+        }
+        for (int tab = 0; tab < 12 && TabName(menu, config) != "Sound"; tab++) {
+            Press(menu, {kMenuTabNext});
+        }
+        menu.Draw(picture.data(), width, height);
+        CHECK(line >= 0);
+        for (int x = width - 1; x >= 0 && g_values[volume] == 2; x -= 2) {
+            menu.Mouse(MenuMouse::Click, static_cast<float>(x), static_cast<float>(line));
+        }
+        CHECK(g_values[volume] == 0);
+        for (int x = 0; x < width && g_values[volume] == 0; x += 2) {
+            menu.Mouse(MenuMouse::Click, static_cast<float>(x), static_cast<float>(line));
+        }
+        CHECK(g_values[volume] == 4);
+        // (both looks, any size: the CRT look's a choice with arrows)
+        for (const bool crt : {false, true}) {
+            menu.SetCompact(crt);
+            for (const auto &size : std::vector<std::pair<int, int>>{{384, 224}, {1152, 672}, {2560, 1440}, {96, 64}, {1, 1}}) {
+                std::vector<uint32_t> any(static_cast<size_t>(size.first) * size.second);
+                menu.Draw(any.data(), size.first, size.second);
+            }
+        }
+        puts("menu_tabs_test: a slider as it should be");
+    }
+    {
+        // A command's value (MenuCommand::value, lit): at its row's right, in two columns when it has a tab; drawn in both
+        // looks at any size, and drawn indeed (the picture is not the one without them)
+        MenuConfig without = Config(true);
+        for (MenuCommand &command : without.commands) {
+            command.value.clear();
+        }
+        for (const bool crt : {false, true}) {
+            for (const auto &size : std::vector<std::pair<int, int>>{{384, 224}, {1152, 672}, {2560, 1440}, {96, 64}, {1, 1}}) {
+                std::vector<uint32_t> with(static_cast<size_t>(size.first) * size.second), plain(with.size());
+                for (int pass = 0; pass < 2; pass++) {
+                    Menu menu;
+                    menu.Configure(pass ? without : Config(true));
+                    menu.SetCompact(crt);
+                    menu.Open();
+                    Press(menu, {kMenuTabNext, kMenuTabNext, kMenuTabNext});
+                    CHECK(TabName(menu, config) == "Training");
+                    Press(menu, {kMenuDown, kMenuDown});
+                    menu.Draw((pass ? plain : with).data(), size.first, size.second);
+                }
+                if (size.first >= 384) {
+                    CHECK(with != plain);
+                }
+            }
+        }
+        puts("menu_tabs_test: commands' values as they should be");
     }
     return 0;
 }

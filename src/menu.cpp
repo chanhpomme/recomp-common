@@ -368,9 +368,13 @@ std::string Menu::Step(size_t feature, int direction) {
         const int choices = static_cast<int>(f.choices.size());
         const int now = std::clamp(value, 0, choices - 1);
         to = now;
-        do { // (around, to the next one offered)
-            to = ((to + (direction < 0 ? -1 : 1)) % choices + choices) % choices;
-        } while (to != now && to != 0 && m_config.offered && !m_config.offered(feature, to));
+        if (f.slider) { // (a slider: Left to the later choices, Right back to the first, no further than the ends)
+            to = std::clamp(now + (direction < 0 ? 1 : -1), 0, choices - 1);
+        } else {
+            do { // (around, to the next one offered)
+                to = ((to + (direction < 0 ? -1 : 1)) % choices + choices) % choices;
+            } while (to != now && to != 0 && m_config.offered && !m_config.offered(feature, to));
+        }
     }
     m_config.setValue(feature, to);
     const int now = m_config.value ? m_config.value(feature) : to;
@@ -505,7 +509,11 @@ Menu::Chosen Menu::RowButtons(unsigned pressed) {
             const int now = std::clamp(value, 0, choices - 1);
             auto offered = [&](int choice) { return choice == 0 || choice == now || !m_config.offered || m_config.offered(row.index, choice); };
             int to = now;
-            if (press) {
+            if (feature.slider) {
+                // (a slider: Right toward its right end, the first choice, Left toward the last; stopping at the ends, and
+                // Confirm leaves it as it is)
+                to = press ? now : std::clamp(now - step, 0, choices - 1);
+            } else if (press) {
                 // (around, to the next one offered: off at the latest)
                 do {
                     to = (to + 1) % choices;
@@ -695,6 +703,11 @@ void Menu::Describe(const Row &row, std::string &title, std::string &value, int 
         const MenuCommand &command = m_config.commands[row.index];
         title = Tr(command.title);
         rowDescription = Tr(command.description);
+        value = command.value;
+        for (size_t tab = value.find('\t'); tab != std::string::npos; tab = value.find('\t', tab)) {
+            value.replace(tab, 1, "  ·  "); // (two columns: DrawTabbed lines them up; elsewhere a dot between)
+        }
+        valueColor = command.lit ? kValueOn : kValueDim;
         break;
     }
     case kRowPage: {
@@ -1324,7 +1337,7 @@ Menu::Chosen Menu::ButtonsTabbed(unsigned pressed) {
 }
 
 namespace {
-    enum { kHitBar, kHitTab, kHitTabPrev, kHitTabNext, kHitRow, kHitPrev, kHitNext, kHitChoice, kHitList, kHitSlotPrev, kHitSlotNext };
+    enum { kHitBar, kHitTab, kHitTabPrev, kHitTabNext, kHitRow, kHitPrev, kHitNext, kHitChoice, kHitList, kHitSlotPrev, kHitSlotNext, kHitSlider };
 } // namespace
 
 Menu::Chosen Menu::MouseTabbed(MenuMouse what, float x, float y) {
@@ -1406,6 +1419,23 @@ Menu::Chosen Menu::MouseTabbed(MenuMouse what, float x, float y) {
         }
         m_note.clear();
         return over->what == kHitRow ? RowButtons(kMenuConfirm) : RowButtons(over->what == kHitPrev ? kMenuLeft : kMenuRight);
+    case kHitSlider: {
+        // A slider's track: the row chosen, and a click puts the knob there (its right end the first choice)
+        if (over->index >= static_cast<int>(m_rows.size())) {
+            return {};
+        }
+        m_zone = kZoneRows;
+        m_selected = over->index;
+        const Row &row = m_rows[static_cast<size_t>(m_selected)];
+        if (!click || row.kind != kRowFeature || !m_config.setValue) {
+            return {};
+        }
+        m_note.clear();
+        const int last = static_cast<int>(m_config.features[row.index].choices.size()) - 1;
+        const float along = over->w > 0 ? std::clamp((x - over->x) / over->w, 0.0f, 1.0f) : 1.0f;
+        m_config.setValue(row.index, std::clamp(static_cast<int>(std::lround((1.0f - along) * static_cast<float>(last))), 0, last));
+        return {};
+    }
     case kHitChoice: {
         if (!click || m_rows.empty()) {
             return {};
@@ -1904,6 +1934,25 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
                     }
                 }
                 const bool arrows = (!crt || focused) && !fixed;
+                const MenuFeature *slid = isFeature && !crt && !fixed && m_config.features[row.index].slider && m_config.value
+                                              ? &m_config.features[row.index] : nullptr;
+                if (slid) {
+                    // A slider: the track, filled up to the knob, the value before it; the track's halves its arrows
+                    const int count = static_cast<int>(slid->choices.size());
+                    const int now = std::clamp(m_config.value(row.index), 0, count - 1);
+                    const float fill = count > 1 ? 1.0f - static_cast<float>(now) / static_cast<float>(count - 1) : 1.0f;
+                    const float trackW = boxWidth, trackH = 4 * u, knob = 16 * u;
+                    const float trackX = right - trackW - knob / 2, midY = std::round(y + h / 2);
+                    FillRound(canvas, trackX, midY - trackH / 2, trackW, trackH, trackH / 2, Color{42, 49, 64, 255});
+                    FillRound(canvas, trackX, midY - trackH / 2, trackW * fill, trackH, trackH / 2, look.accent);
+                    const float knobX = trackX + trackW * fill - knob / 2;
+                    FillRound(canvas, knobX, midY - knob / 2, knob, knob, knob / 2, focused ? look.onAccent : look.textColor);
+                    const float sayX = trackX - knob / 2 - 10 * u - vw;
+                    type.Draw(sayX, ty, look.dot, valueInk, said);
+                    valueLeft = sayX;
+                    // (the track itself: a click there puts the knob where it is)
+                    m_hits.push_back({kHitSlider, i, trackX, y, trackW, h});
+                } else {
                 const bool overflows = type.Width(fullSaid, look.dot) > maxValW;
                 const float inner = overflows ? std::max(maxValW, boxWidth) : std::max(vw, boxWidth);
                 // (the CRT look's arrows only on the row chosen: the others' values at the edge, as a switch's are)
@@ -1924,6 +1973,39 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
                     m_hits.push_back({kHitPrev, i, prevX - 6 * u, y, arrowWidth + 10 * u, h});
                     m_hits.push_back({kHitNext, i, nextX - 4 * u, y, arrowWidth + 10 * u, h});
                 }
+                }
+            }
+        } else if (row.kind == kRowCommand && !rowValue.empty()) {
+            // (a command's value, what it has now (MenuCommand::value): at the edge, no arrows, as it is not stepped. A tab in
+            // it makes two columns, the second's left edge the same on every row of the page, a dot between)
+            const Color valueInk = focused && crt ? look.onAccent : kind == kValueOn ? look.value : look.dim;
+            const std::string &value = m_config.commands[row.index].value;
+            const size_t tab = value.find('\t');
+            if (tab == std::string::npos) {
+                const std::string said = type.Fit(words(rowValue), look.dot, std::max(listWidth * 0.6f, 40 * u));
+                const float vw = type.Width(said, look.dot);
+                type.Draw(right - vw, ty, look.dot, valueInk, said);
+                valueLeft = right - vw;
+            } else {
+                float column = 0;
+                for (const Row &other : m_rows) {
+                    if (other.kind == kRowCommand) {
+                        const std::string &v = m_config.commands[other.index].value;
+                        const size_t at = v.find('\t');
+                        if (at != std::string::npos) {
+                            column = std::max(column, type.Width(words(v.substr(at + 1)), look.dot));
+                        }
+                    }
+                }
+                column = std::min(column, listWidth * 0.3f);
+                const float gap = (crt ? 12 : 30) * u, secondX = right - column;
+                const std::string second = type.Fit(words(value.substr(tab + 1)), look.dot, column);
+                const std::string first = type.Fit(words(value.substr(0, tab)), look.dot, std::max(listWidth * 0.3f, 40 * u));
+                const float fw = type.Width(first, look.dot), dw = type.Width("·", look.dot);
+                type.Draw(secondX, ty, look.dot, valueInk, second);
+                type.Draw(secondX - (gap + dw) / 2, ty, look.dot, focused && crt ? look.onAccent : look.dim, "·");
+                type.Draw(secondX - gap - fw, ty, look.dot, valueInk, first);
+                valueLeft = secondX - gap - fw;
             }
         }
         if (isFeature && m_config.hotkey) {

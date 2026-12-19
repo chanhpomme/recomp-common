@@ -5,6 +5,16 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Menu and launcher: a slider** (`src/menu.h` `MenuFeature::slider`, `src/settings.h` `kFeatureSlider`, `menu_c.h`
+  `RMenuFeature::slider`, `launcher/src/ui.h` `ui::slider`): a feature's choices drawn as a slider, its first choice
+  (the usual one) at the right end, so that a feature whose usual setting is the most, a volume's 100%, can be one.
+  Left goes on to the later choices and Right back, stopping at the ends; Confirm leaves it as it is; a click on the
+  track puts the knob there. The arcade-monitor look draws it as a choice with arrows. The launcher's feature rows
+  draw a `kFeatureSlider` feature as one, Left and Right staying on it while the ring is there.
+- **Menu: a command's value** (`src/menu.h` `MenuCommand::value`, `lit`; `menu_c.h` `RMenuCommand::value`, `lit`):
+  what a command has now at its row's right, as a feature's choice is (a key's name, say), never translated; a tab
+  in it makes two columns, the second lined up down the page with a dot between; `lit` in an option's on colour.
+  `RMenuFeature` and `RMenuCommand` have a field more at their end (0 or NULL: as before).
 - **Launcher: lighter per-frame Library rendering** (`src/settings.h`, `settings.cpp`, `launcher/src/app.h`, `app.cpp`):
   with the launcher drawing every vsync while focused (#197), large collections spent milliseconds per frame re-parsing
   `launcher.ini`, scanning every game for mod relationships, calling `steady_clock::now()` in `Slot::has_program()`, and

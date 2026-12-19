@@ -53,12 +53,15 @@ typedef struct {
   const char* title;
   const char* description;
   const char* const* choices;  // NULL: on (1) or off (0). Else names ended by NULL, the first meaning off.
+  int slider;                  // not 0: the choices as a slider, the first at its right end (menu.h, MenuFeature::slider)
 } RMenuFeature;
 
 typedef struct {
   const char* category;  // the page it is on ("": the first page)
   const char* title;
   const char* description;
+  const char* value;     // what it has now, at its row's right (NULL: nothing); a tab makes two columns (MenuCommand::value)
+  int lit;               // not 0: that in the colour of an option that is on
 } RMenuCommand;
 
 // More about a page than its name (menu.h, MenuPage): the page its row is on ("" or NULL: the first page), what its

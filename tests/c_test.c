@@ -36,8 +36,8 @@ int main(void) {
     {RMENU_ROW_RESUME, 2, 0, NULL, NULL},
   };
   static const RMenuFeature features[] = {
-    {"Cheats", "Endless lives", "Lives are not lost.", NULL},
-    {"Cheats", "Help", "How much help.", kinds},
+    {"Cheats", "Endless lives", "Lives are not lost.", NULL, 0},
+    {"Cheats", "Help", "How much help.", kinds, 0},
   };
   RMenuConfig config = {0};
   config.rows = rows;
@@ -136,6 +136,44 @@ int main(void) {
     }
     CHECK(presses == 0);
     CHECK(rmenu_repeat(&repeat, RMENU_DOWN) == RMENU_DOWN);
+  }
+  {
+    /* a slider (its first choice at the right end: Left on to the later ones, Right back, no further than the ends),
+       and a command with what it has now at its row's right */
+    static const char* const levels[] = {"100%", "50%", "0%", NULL};
+    static const RMenuFeature sound[] = {{"Sound", "Volume", "How loud.", levels, 1}};
+    static const RMenuCommand tests[] = {{"Sound", "Test", "Plays a sound.", "Enter\tA", 1}};
+    static const RMenuRow soundRows[] = {{RMENU_ROW_PAGE, 0, 0, "Sound", NULL}};
+    int volume[1] = {0};
+    RMenuConfig loud = {0};
+    loud.rows = soundRows;
+    loud.rowCount = 1;
+    loud.features = sound;
+    loud.featureCount = 1;
+    loud.commands = tests;
+    loud.commandCount = 1;
+    loud.value = value;
+    loud.setValue = setValue;
+    loud.user = volume;
+    RMenu* other = rmenu_new();
+    rmenu_configure(other, &loud);
+    rmenu_open(other);
+    rmenu_buttons(other, RMENU_CONFIRM, NULL); /* into Sound: its command first, then Volume */
+    rmenu_buttons(other, RMENU_DOWN, NULL);
+    rmenu_buttons(other, RMENU_LEFT, NULL);
+    CHECK(volume[0] == 1);
+    rmenu_buttons(other, RMENU_LEFT, NULL);
+    rmenu_buttons(other, RMENU_LEFT, NULL);
+    CHECK(volume[0] == 2);
+    rmenu_buttons(other, RMENU_RIGHT, NULL);
+    CHECK(volume[0] == 1);
+    rmenu_buttons(other, RMENU_CONFIRM, NULL);
+    CHECK(volume[0] == 1);
+    rmenu_draw(other, pixels, 256, 224);
+    int command = -1;
+    rmenu_buttons(other, RMENU_UP, NULL);
+    CHECK(rmenu_buttons(other, RMENU_CONFIRM, &command) == RMENU_COMMAND && command == 0);
+    rmenu_free(other);
   }
   puts("c_test: all as it should be");
   return 0;
