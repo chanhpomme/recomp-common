@@ -25,6 +25,7 @@ test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/setting
 	@$(B)/menu_buttons_test
 	@$(B)/menu_buttons_port_test
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/video_keys_test && $(B)/video_keys_test; else echo "video_keys_test: skipped (no SDL 3)"; fi
+	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/start_cache_test && $(B)/start_cache_test; else echo "start_cache_test: skipped (no SDL 3)"; fi
 	@$(B)/own_shaders_test
 	@$(B)/own_shaders_test20
 	@$(B)/shader_params_test
@@ -67,6 +68,10 @@ $(B)/pad_players_test: tests/pad_players_test.cpp launcher/src/bindings.h
 $(B)/video_keys_test: tests/video_keys_test.cpp launcher/src/video_keys.h launcher/src/launcher.h src/settings.cpp
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -Ilauncher/src $$(pkg-config --cflags sdl3) -fsanitize=address,undefined tests/video_keys_test.cpp src/settings.cpp -o $@
+# Startup caches for --list-features and ROM checks (launcher/src/start_cache.h)
+$(B)/start_cache_test: tests/start_cache_test.cpp launcher/src/start_cache.h launcher/src/launcher.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) -Ilauncher/src $$(pkg-config --cflags sdl3) -fsanitize=address,undefined tests/start_cache_test.cpp -o $@
 # The launcher's notification chime (launcher/src/chime.cpp; needs SDL 3, no sound device)
 $(B)/chime_test: tests/chime_test.cpp launcher/src/chime.cpp launcher/src/chime.h
 	@mkdir -p $(B)
