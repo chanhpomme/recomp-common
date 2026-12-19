@@ -5,6 +5,12 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: lighter per-frame Library rendering** (`src/settings.h`, `settings.cpp`, `launcher/src/app.h`, `app.cpp`):
+  with the launcher drawing every vsync while focused (#197), large collections spent milliseconds per frame re-parsing
+  `launcher.ini`, scanning every game for mod relationships, calling `steady_clock::now()` in `Slot::has_program()`, and
+  emitting clipped tile geometry. `recomp::Ini` now indexes keys for O(1) lookup, `Slot` caches its mod base and
+  children, `has_program()` stamps the clock once per frame, and `library_grid()` skips drawing off-screen tiles while
+  keeping 1-row cover preloading.
 - **Controllers: a lever read as the left stick** (`launcher/src/bindings.h` `LeftStickAnswer`): an arcade stick in its
   PC or analog mode sends its lever as the left stick, and the Controllers page heard nothing when it was pushed for
   Up, Down, Left or Right, so those never set. Pushed the way the direction waiting goes, it now ends the wait with a
