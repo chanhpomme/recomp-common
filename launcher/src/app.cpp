@@ -10953,7 +10953,7 @@ void App::library_pane(size_t which, float width, float height) {
     if (split) {
         // (its page: ROM set, board and the rest of what is its own)
         ImGui::SetCursorScreenPos(ImVec2(box_at.x + pad, ImGui::GetCursorScreenPos().y + px(4)));
-        if (noted(ui::button("ROM set, board and more", Kind::Secondary, row_w / ui::scale()))) {
+        if (noted(ui::button("Game settings", Kind::Secondary, row_w / ui::scale()))) {
             open_details(which);
         }
         ui::gap(6);
@@ -10990,7 +10990,7 @@ void App::library_pane(size_t which, float width, float height) {
                  "button on a gamepad.",
                  Font::Regular, ui::size::kDetail, p.secondary, inner);
         ui::gap(16);
-        if (noted(ui::button("ROM set, board and more", Kind::Secondary, inner / ui::scale()))) {
+        if (noted(ui::button("Game settings", Kind::Secondary, inner / ui::scale()))) {
             open_details(which);
         }
     }
