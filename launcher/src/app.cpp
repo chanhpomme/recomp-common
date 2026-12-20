@@ -3097,6 +3097,10 @@ void App::set_interactive() {
     launcher::refresh_starts_with_computer();
     launcher::take_power_request(folder_);  // (one left from before: not for now)
     start_game_pending_ = !prefs_.get("launcher", "start_game").empty();
+    if (cover_pictures() && collection_->covers_url && !covers_asked_) {
+        covers_asked_ = true;
+        start_covers(false);
+    }
 #ifdef LAUNCHER_UPDATE_REPO
     if (prefs_.get("update", "check") != "0" && updater_->status().state == launcher::Updater::State::Idle) {
         updater_->check();
@@ -6557,7 +6561,7 @@ void App::start_covers(bool again) {
 // the Library shows covers, those missing are downloaded by themselves.
 void App::covers_step() {
     // (Android too: its curl is the app's, Curl.java, which -o and -w as this asks for)
-    if (!covers_asked_ && cover_pictures() && collection_->covers_url) {
+    if (interactive_ && !covers_asked_ && cover_pictures() && collection_->covers_url) {
         covers_asked_ = true;
         start_covers(false);
     }
@@ -9624,11 +9628,11 @@ void App::open_details(size_t which) {
     }
 }
 
-// The Pictures choice: launcher.ini's [games] pictures, or, with no such key, the collection's default (empty = Last
-// screen). A key set to empty is the player's choice of Last screen.
+// The Pictures choice: launcher.ini's [games] pictures, or, with no such key, the collection's default ("cover"
+// unless the collection overrides it). A key set to empty is the player's choice of Last screen.
 std::string App::pictures_choice() const {
-    if (!prefs_.has("games", "pictures") && collection_ && collection_->default_pictures) {
-        return collection_->default_pictures;
+    if (!prefs_.has("games", "pictures") && collection_) {
+        return collection_->default_pictures ? collection_->default_pictures : "cover";
     }
     return prefs_.get("games", "pictures");
 }
