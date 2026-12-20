@@ -71,6 +71,32 @@ float page_padding_top() {
 constexpr float kContentMaxWidth = 720.0f;
 constexpr size_t kAnyGame = static_cast<size_t>(-1);  // (a file or folder for whichever game takes it)
 
+struct UiScaleChoice {
+    const char* key;
+    const char* label;
+    float value;
+};
+
+constexpr UiScaleChoice kUiScales[] = {
+    {"75", "75%", 0.75f},
+    {"", "100%", 1.0f},
+    {"125", "125%", 1.25f},
+    {"150", "150%", 1.5f},
+    {"175", "175%", 1.75f},
+    {"200", "200%", 2.0f},
+    {"250", "250%", 2.5f},
+    {"300", "300%", 3.0f},
+};
+
+float parse_ui_scale(const std::string& value) {
+    for (const UiScaleChoice& one : kUiScales) {
+        if (value == one.key || (one.key[0] == '\0' && value == "100")) {
+            return one.value;
+        }
+    }
+    return 1.0f;
+}
+
 void wake();
 
 // The folder the launcher program is in (the game program is beside it).
@@ -891,6 +917,12 @@ void draw_loading_screen() {
     ImGui::End();
 }
 
+float saved_ui_scale() {
+    recomp::Ini prefs(player_folder(LAUNCHER_GAME_NAME, LAUNCHER_HOME_ENV) / "launcher.ini");
+    prefs.load();
+    return parse_ui_scale(prefs.get("launcher", "ui_scale"));
+}
+
 App::App(SDL_Window* window, const std::function<void()>& waiting)
     : collection_(the_collection()),
       window_(window),
@@ -904,6 +936,7 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
         ui::apply_style(ui::scale());
     }
     prefs_.load();
+    ui_scale_ = parse_ui_scale(prefs_.get("launcher", "ui_scale"));
     use_language(prefs_);
     use_menu_buttons(prefs_);
     // (the player's own shader presets: the shared folder, made now so the player can put them in before a game ever
@@ -5683,6 +5716,34 @@ void App::game_page(float width) {
     files_card(width);
 }
 
+// Text and UI scaling (launcher.ini [launcher] ui_scale): multiplies the display's own content scale so the
+// launcher is readable on a big TV or a high-resolution screen. Updates immediately as you choose an option.
+void App::ui_scale_card(float width) {
+    const ui::Palette& p = ui::palette();
+    ui::text("INTERFACE", Font::Semibold, ui::size::kDetail, p.secondary);
+    ui::gap(10);
+    Card card(width);
+    std::vector<std::string> labels;
+    int index = 1;  // 100%
+    const std::string chosen = prefs_.get("launcher", "ui_scale");
+    for (size_t i = 0; i < std::size(kUiScales); i++) {
+        labels.push_back(kUiScales[i].label);
+        if (chosen == kUiScales[i].key || (kUiScales[i].key[0] == '\0' && chosen == "100")) {
+            index = static_cast<int>(i);
+        }
+    }
+    row(width, "Text and UI scale", "Scales the launcher's text and controls. Updates immediately so you can preview it.", 220.0f,
+        36.0f, [&] {
+            if (ui::dropdown("##ui-scale", labels, index, 220.0f)) {
+                prefs_.set("launcher", "ui_scale", kUiScales[static_cast<size_t>(index)].key);
+                prefs_.save();
+                ui_scale_ = kUiScales[static_cast<size_t>(index)].value;
+                ui::request_frames(3);
+            }
+        });
+    card.end();
+}
+
 // The language of the launcher and the games' menus (i18n.h): the system's, or one chosen
 void App::language_card(float width) {
     const ui::Palette& p = ui::palette();
@@ -8217,14 +8278,18 @@ void App::features_page(float width) {
     // (the search first, at the top of the page: above the cards and the preset, not under them)
     feature_search_box(width);
     ui::gap(20);
+    ui_scale_card(width);
     if (tabbed() && collection_) {
 #ifdef LAUNCHER_UPDATE_REPO
-        update_card(width, true, true);  // (first, new version or not: below the features nobody saw it)
+        if (!update_news()) {
+            ui::gap(36);
+        }
+        update_card(width, true, true);  // (near the top, new version or not: below the features nobody saw it)
 #endif
         language_card(width);  // (every game's: at the top, not below the features)
         startup_card(width);
-        ui::gap(24);
     }
+    ui::gap(24);
 
     if (about_.presets) {
         std::vector<std::string> labels = {TrFormat("Pure: as {}", {Tr(about_.original)}), "Enhanced: recommended", "Custom"};
@@ -8529,7 +8594,7 @@ void App::feature_search_box(float width) {
         ImGui::SetKeyboardFocusHere();
         focus_search_ = false;
     }
-    ui::search_box("##search", feature_search_, sizeof(feature_search_), "Search features", width);
+    ui::search_box("##search", feature_search_, sizeof(feature_search_), "Search features", width / ui::scale());
 }
 
 template <typename Set, typename Offered, typename SetOffered>
