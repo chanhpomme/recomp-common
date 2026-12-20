@@ -9939,12 +9939,12 @@ std::string App::short_name(size_t which) const {
 }
 
 // The Library's order (launcher.ini [games] library_sort): "" the collection's (each series together, as order_ has
-// it), "name", "played" (by its log's time; never played last) or "added" (when it was added to the collection, the
-// newest first; not known last); library_sort_down=1 the other way. A game's mods stay
-// right after it.
+// it), "name", "played" (by its log's time; never played last), "released" (when it came out; not known last) or
+// "added" (when it was added to the collection, the newest first; not known last); library_sort_down=1 the other way.
+// A game's mods stay right after it.
 std::string App::library_sort_by() const {
     const std::string by = prefs_.get("games", "library_sort");
-    return by == "name" || by == "played" || by == "added" ? by : std::string();
+    return by == "name" || by == "played" || by == "released" || by == "added" ? by : std::string();
 }
 
 bool App::library_sort_down() const {
@@ -10009,6 +10009,13 @@ void App::library_sort(std::vector<size_t>& games) {
             }
             if (p != q) {
                 return down ? p > q : p < q;
+            }
+        } else if (by == "released") {
+            if (x.released.empty() != y.released.empty()) {
+                return y.released.empty();
+            }
+            if (x.released != y.released) {
+                return down ? x.released > y.released : x.released < y.released;
             }
         } else if (by == "added") {
             if (x.added.empty() != y.added.empty()) {
@@ -10275,7 +10282,7 @@ void App::library_grid(float width) {
             }
             // Sort: the collection's order (each series together), by name, by when last played;
             // the chosen one pressed again goes the other way (its caret: up ascending, down descending)
-            static const char* const kSorts[][2] = {{"", "Series"}, {"name", "Name"}, {"played", "Last played"}, {"added", "Date added"}};
+            static const char* const kSorts[][2] = {{"", "Series"}, {"name", "Name"}, {"played", "Last played"}, {"released", "Date released"}, {"added", "Date added"}};
             const std::string sort = library_sort_by();
             const bool down = library_sort_down();
             heading("SORT");
