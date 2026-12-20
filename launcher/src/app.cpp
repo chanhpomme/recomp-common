@@ -1124,7 +1124,10 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
                     one.settings.save();
                 }
             }
-            if (!collection_ || std::filesystem::exists(one.settings.path())) {
+            // (asked without throwing: on Android, files left by an app removed before belong to it, and a look at one is
+            // refused, which ended the launcher at every start)
+            std::error_code unreadable;
+            if (!collection_ || std::filesystem::exists(one.settings.path(), unreadable)) {
                 prefs_.set("launcher", chosen, "1");
                 prefs_.save();
             }
@@ -1144,7 +1147,7 @@ App::App(SDL_Window* window, const std::function<void()>& waiting)
         // (a file the port knows of near the program, or in the folder the download was unpacked to, is looked for
         // once the check of a remembered one is done: frame(), which knows whether it turned out usable)
         beside_wanted_ = beside_wanted_ || (one.about->game_page && one.about->find_beside) ||
-                         (one.about->game_page && one.about->candidates && std::filesystem::is_directory(roms_beside()));
+                         (one.about->game_page && one.about->candidates && std::filesystem::is_directory(roms_beside(), unreadable));
     }
     migrate_global_display();
     find_shared();

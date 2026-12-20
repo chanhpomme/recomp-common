@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a settings file it may not look at no longer ends it as it starts** (`launcher/src/app.cpp`): on Android, the
+  files an app removed before left behind belong to that app, and asking whether one exists threw.
 - **Launcher: lighter per-frame Library rendering** (`src/settings.h`, `settings.cpp`, `launcher/src/app.h`, `app.cpp`):
   with the launcher drawing every vsync while focused (#197), large collections spent milliseconds per frame re-parsing
   `launcher.ini`, scanning every game for mod relationships, calling `steady_clock::now()` in `Slot::has_program()`, and
