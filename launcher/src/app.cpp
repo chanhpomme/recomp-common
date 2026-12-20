@@ -10052,8 +10052,8 @@ void App::library_grid(float width) {
     {
         const ImVec2 start = ImGui::GetCursorScreenPos();
         float line_x = 0, line_y = 0;
-        // (`caret`: -1 none; 0 up, 1 down: a sort's direction, after its name)
-        const auto pill = [&](const char* id, const std::string& label, bool on, int caret = -1) {
+        // (`caret`: -1 none; 0 up, 1 down: a sort's direction, after its name; `notice`: pink attention highlight)
+        const auto pill = [&](const char* id, const std::string& label, bool on, int caret = -1, bool notice = false) {
             const float caret_room = caret >= 0 ? px(16) : 0;
             const ImVec2 size = ui::text_size(label.c_str(), Font::Semibold, ui::size::kDetail) + ImVec2(px(26) + caret_room, px(14));
             if (line_x > 0 && line_x + size.x > width) {
@@ -10064,17 +10064,20 @@ void App::library_grid(float width) {
             ImGui::SetCursorScreenPos(at);
             const bool pressed = ImGui::InvisibleButton(id, size, ImGuiButtonFlags_EnableNav);
             const bool hovered = ImGui::IsItemHovered();
-            list->AddRectFilled(at, at + size, on ? p.accent : hovered ? p.control_hover : p.control, size.y / 2);
+            const ImU32 fill = notice ? (hovered ? ui::mix(ui::notice_color(), IM_COL32(255, 255, 255, 255), 0.14f) : ui::notice_color())
+                                      : on ? p.accent : hovered ? p.control_hover : p.control;
+            const ImU32 ink = notice ? ui::notice_ink() : on ? p.primary_text : p.text;
+            list->AddRectFilled(at, at + size, fill, size.y / 2);
             if (ImGui::IsItemFocused() && ui::focus_shown()) {
-                list->AddRect(at - ImVec2(px(3), px(3)), at + size + ImVec2(px(3), px(3)), p.accent, size.y / 2 + px(3), px(2));
+                list->AddRect(at - ImVec2(px(3), px(3)), at + size + ImVec2(px(3), px(3)), notice ? ui::notice_color() : p.accent, size.y / 2 + px(3), px(2));
             }
             if (hovered) {
                 ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
             }
             ImGui::SetCursorScreenPos(at + ImVec2(px(13), px(7)));
-            ui::text(label.c_str(), Font::Semibold, ui::size::kDetail, on ? p.primary_text : p.text);
+            ui::text(label.c_str(), Font::Semibold, ui::size::kDetail, ink);
             if (caret >= 0) {
-                ui::chevron(at + ImVec2(size.x - px(13) - px(4), size.y / 2), px(8), on ? p.primary_text : p.text, caret == 1);
+                ui::chevron(at + ImVec2(size.x - px(13) - px(4), size.y / 2), px(8), ink, caret == 1);
             }
             line_x += size.x + px(8);
             return pressed;
@@ -10139,6 +10142,20 @@ void App::library_grid(float width) {
             ui::search_box("##search", library_search_, sizeof library_search_, "Search games", box / ui::scale());
             ImGui::PopID();
             line_x = box + px(12);
+            // (every filter off and the search emptied; the sort and Versions as tiles, which hide nothing, stay;
+            // placed first beside the search box and highlighted in the notice pink so it is easy to spot)
+            if (pill("##reset", Tr("Reset filters"), false, -1, true)) {
+                library_search_[0] = 0;
+                library_series_.clear();
+                library_mods_ = false;
+                library_favorites_ = false;
+                prefs_.set("games", "hardware", "");
+                prefs_.set("games", "orientation", "");
+                prefs_.set("games", "installed_only", "0");
+                forget_filters();
+                prefs_.save();
+                group_order();
+            }
             if (!titled().empty()) {
                 const bool only = installed_only();
                 if (pill("##mine", Tr("Only installed games"), only)) {
@@ -10174,19 +10191,6 @@ void App::library_grid(float width) {
                     prefs_.set("games", "versions_as_tiles", tiles ? "" : "1");
                     prefs_.save();
                 }
-            }
-            // (every filter off and the search emptied; the sort and Versions as tiles, which hide nothing, stay)
-            if (pill("##reset", Tr("Reset filters"), false)) {
-                library_search_[0] = 0;
-                library_series_.clear();
-                library_mods_ = false;
-                library_favorites_ = false;
-                prefs_.set("games", "hardware", "");
-                prefs_.set("games", "orientation", "");
-                prefs_.set("games", "installed_only", "0");
-                forget_filters();
-                prefs_.save();
-                group_order();
             }
             // Hardware: a pill for each arcade board, where the games name more than one
             if (const std::vector<std::string> boards = hardwares(); !boards.empty()) {
