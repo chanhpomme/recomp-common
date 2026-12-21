@@ -68,7 +68,13 @@ void add_font(int index, const char* name) {
     config.FontDataOwnedByAtlas = false;
     config.OversampleH = 2;
     config.OversampleV = 2;
-    g_fonts[index] = ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<char*>(data.data()), static_cast<int>(data.size()), size::kBody, &config);
+    ImFontAtlas* atlas = ImGui::GetIO().Fonts;
+    g_fonts[index] = atlas->AddFontFromMemoryTTF(const_cast<char*>(data.data()), static_cast<int>(data.size()), size::kBody, &config);
+    data = blob("font_korean");
+    if (!data.empty()) {
+        config.MergeMode = true;
+        atlas->AddFontFromMemoryTTF(const_cast<char*>(data.data()), static_cast<int>(data.size()), size::kBody, &config);
+    }
 }
 
 // The ring round whatever the arrow keys or a gamepad are on (nothing while the mouse is in use); `rounding`
@@ -499,21 +505,22 @@ bool takes_arrows(ImGuiID id) {
 bool slider(const char* id_text, int& value, int lo, int hi, int step, float width, const char* label) {
     ImGuiWindow* window = ImGui::GetCurrentWindow();
     const ImGuiID id = window->GetID(id_text);
-    const ImVec2 box(width, px(24));
+    const ImVec2 box(px(width), px(24));
     const ImRect rect(window->DC.CursorPos, window->DC.CursorPos + box);
     bool hovered = false;
     bool held = false;
     behavior(rect, id, true, hovered, held);
+    step = std::max(1, step);
     const int before = value;
     const float label_width = px(48);
     const float knob = px(9);
     const float left = rect.Min.x + knob;
     const float right = std::max(left + 1.0f, rect.Max.x - label_width - knob);
-    if (held) {
+    ImGuiContext& g = *GImGui;
+    if (held && g.ActiveIdSource == ImGuiInputSource_Mouse) {
         const float t = std::clamp((ImGui::GetIO().MousePos.x - left) / (right - left), 0.0f, 1.0f);
         value = lo + static_cast<int>(std::lround(t * static_cast<float>(hi - lo) / static_cast<float>(step))) * step;
     }
-    ImGuiContext& g = *GImGui;
     if (g.NavId == id && g.NavCursorVisible) {
         g_arrows_item = id;
         static constexpr ImGuiKey kLess[] = {ImGuiKey_LeftArrow, ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadLStickLeft};
@@ -546,12 +553,12 @@ bool slider(const char* id_text, int& value, int lo, int hi, int step, float wid
     window->DrawList->AddCircle(center, knob, fade(p.primary, 0.5f + 0.5f * hover), 32, px(1.5f));
     char shown[32];
     if (label) {
-        std::snprintf(shown, sizeof(shown), "%s", label);
+        std::snprintf(shown, sizeof(shown), "%s", Tr(label));
     } else {
         std::snprintf(shown, sizeof(shown), "%d%%", value);
     }
-    const ImVec2 words = text_size(shown, Font::Regular, size::kBody);
     push_font(Font::Regular, size::kBody);
+    const ImVec2 words = ImGui::CalcTextSize(shown);
     window->DrawList->AddText(ImVec2(rect.Max.x - words.x, std::round(y - words.y * 0.5f)), p.text, shown);
     pop_font();
     focus_ring(rect, id, box.y * 0.5f);

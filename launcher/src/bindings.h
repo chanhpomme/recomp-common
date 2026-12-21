@@ -187,6 +187,45 @@ inline bool PadInputBound(const Bindings &b, const BindTable &table, PadInput in
     return false;
 }
 
+// --- the left stick, while a direction waits for its button ---
+//
+// A game reads the left stick besides the bindings (it always moves the player), and an arcade stick whose lever SDL
+// reads as that stick (many sticks in their PC or analog mode) has no d-pad button to give a direction. Pushed the
+// way a direction waiting for its button asks for, it is that direction already: the Controllers page and a game's
+// Controls tab say so and leave the binding as it is, where they heard nothing before (a lever that would not "set").
+// To make such a lever the d-pad itself, everywhere, there is the Controllers page's Set up buttons (pad_setup.h).
+
+// The direction ("up", "down", "left" or "right", as the actions are named) a left stick axis event pushes far
+// enough, or nullptr: another axis, or not far
+inline const char *LeftStickDirection(const SDL_GamepadAxisEvent &event) {
+    const bool x = event.axis == SDL_GAMEPAD_AXIS_LEFTX, y = event.axis == SDL_GAMEPAD_AXIS_LEFTY;
+    if ((!x && !y) || (event.value <= kTriggerPressed && event.value >= -kTriggerPressed)) {
+        return nullptr;
+    }
+    return event.value > 0 ? (x ? "right" : "down") : (x ? "left" : "up");
+}
+
+// The action at `action` is a direction (named up, down, left or right)
+inline bool DirectionAction(const BindTable &table, int action) {
+    if (action < 0 || action >= table.count) {
+        return false;
+    }
+    const char *name = table.actions[action].name;
+    return std::strcmp(name, "up") == 0 || std::strcmp(name, "down") == 0 || std::strcmp(name, "left") == 0 ||
+           std::strcmp(name, "right") == 0;
+}
+
+// What a left stick push says while the action at `action` waits for a gamepad input: 1 the push is that direction
+// (it moves it already), -1 another direction or an action that is not one (the stick is not bound: nothing to take),
+// 0 not a left stick push far enough
+inline int LeftStickAnswer(const SDL_GamepadAxisEvent &event, const BindTable &table, int action) {
+    const char *direction = LeftStickDirection(event);
+    if (!direction) {
+        return 0;
+    }
+    return DirectionAction(table, action) && std::strcmp(table.actions[action].name, direction) == 0 ? 1 : -1;
+}
+
 // --- quitting to the launcher ---
 //
 // Every port's table ends with this action: one key or button that quits the game, as the menu's Quit game does (so
@@ -246,7 +285,7 @@ inline bool ActionHeld(const Bindings &b, const BindTable &table, int action, co
 }
 
 // Its press: true once, as it goes down. Held when the game starts (the button that started it, say) is no press
-// until let go.
+// until let go. (Open the menu's too.)
 struct QuitPress {
     bool held = true;
     bool Step(bool now) {
@@ -255,6 +294,21 @@ struct QuitPress {
         return pressed;
     }
 };
+
+// --- opening the in-game menu ---
+//
+// A key or button of the player's choosing that opens and closes the in-game menu, besides Esc, F1 and the gamepad's
+// (menu_buttons.h): one on an arcade cabinet's panel, say, whose encoder gives its buttons as keys or as a gamepad's.
+// A port's table has it before Quit to launcher; nothing has it until a player gives it one. It is the player's to
+// choose one the game does not use: the game still sees it too.
+//   [keyboard1]
+//   menu = 6
+inline constexpr BindAction kMenuAction = {"menu", "Open the menu", {}, {}};
+
+// Some player holds Open the menu now (as ActionHeld)
+inline bool MenuActionHeld(const Bindings &b, const BindTable &table, const bool *keys, int keyCount, SDL_Gamepad *const *pads) {
+    return ActionHeld(b, table, ActionNamed(table, kMenuAction.name), keys, keyCount, pads);
+}
 
 // --- save states without the menu ---
 //

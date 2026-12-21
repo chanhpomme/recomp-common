@@ -1426,6 +1426,9 @@ Menu::Chosen Menu::MouseTabbed(MenuMouse what, float x, float y) {
         }
         m_note.clear();
         const int last = static_cast<int>(m_config.features[row.index].choices.size()) - 1;
+        if (last < 0) {
+            return {};
+        }
         const float along = over->w > 0 ? std::clamp((x - over->x) / over->w, 0.0f, 1.0f) : 1.0f;
         m_config.setValue(row.index, std::clamp(static_cast<int>(std::lround((1.0f - along) * static_cast<float>(last))), 0, last));
         return {};
@@ -1928,17 +1931,19 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
                     }
                 }
                 const bool arrows = (!crt || focused) && !fixed;
-                const MenuFeature *slid = isFeature && !crt && !fixed && m_config.features[row.index].slider && m_config.value
+                const MenuFeature *slid = isFeature && !crt && !fixed && m_config.features[row.index].slider && !m_config.features[row.index].choices.empty() && m_config.value
                                               ? &m_config.features[row.index] : nullptr;
                 if (slid) {
-                    // A slider: the track, filled up to the knob, the value before it; the track's halves its arrows
+                    // A slider: the track, filled up to the knob, with the value before it
                     const int count = static_cast<int>(slid->choices.size());
                     const int now = std::clamp(m_config.value(row.index), 0, count - 1);
                     const float fill = count > 1 ? 1.0f - static_cast<float>(now) / static_cast<float>(count - 1) : 1.0f;
                     const float trackW = boxWidth, trackH = 4 * u, knob = 16 * u;
                     const float trackX = right - trackW - knob / 2, midY = std::round(y + h / 2);
                     FillRound(canvas, trackX, midY - trackH / 2, trackW, trackH, trackH / 2, Color{42, 49, 64, 255});
-                    FillRound(canvas, trackX, midY - trackH / 2, trackW * fill, trackH, trackH / 2, look.accent);
+                    if (fill > 0.0f) {
+                        FillRound(canvas, trackX, midY - trackH / 2, trackW * fill, trackH, trackH / 2, look.accent);
+                    }
                     const float knobX = trackX + trackW * fill - knob / 2;
                     FillRound(canvas, knobX, midY - knob / 2, knob, knob, knob / 2, focused ? look.onAccent : look.textColor);
                     const float sayX = trackX - knob / 2 - 10 * u - vw;
@@ -1947,26 +1952,26 @@ void Menu::DrawTabbed(uint32_t *pixels, int width, int height) const {
                     // (the track itself: a click there puts the knob where it is)
                     m_hits.push_back({kHitSlider, i, trackX, y, trackW, h});
                 } else {
-                const bool overflows = type.Width(fullSaid, look.dot) > maxValW;
-                const float inner = overflows ? std::max(maxValW, boxWidth) : std::max(vw, boxWidth);
-                // (the CRT look's arrows only on the row chosen: the others' values at the edge, as a switch's are)
-                const float nextX = right - arrowWidth, valueX = arrows ? nextX - (crt ? 4 * u : 10 * u) - inner : right - inner;
-                const float prevX = valueX - (crt ? 4 * u : 10 * u) - arrowWidth;
-                if (focused && overflows) {
-                    type.DrawMarquee(valueX, ty, inner, look.dot, valueInk, fullSaid, scrollElapsed);
-                } else {
-                    type.Draw(valueX + (inner - vw) / 2, ty, look.dot, valueInk, said);
-                }
-                if (arrows) {
-                    const Color arrowInk = focused ? (crt ? look.onAccent : look.accent) : look.dim;
-                    type.Draw(prevX, ty, look.dot, arrowInk, "<");
-                    type.Draw(nextX, ty, look.dot, arrowInk, ">");
-                }
-                valueLeft = prevX;
-                if (!fixed) {
-                    m_hits.push_back({kHitPrev, i, prevX - 6 * u, y, arrowWidth + 10 * u, h});
-                    m_hits.push_back({kHitNext, i, nextX - 4 * u, y, arrowWidth + 10 * u, h});
-                }
+                    const bool overflows = type.Width(fullSaid, look.dot) > maxValW;
+                    const float inner = overflows ? std::max(maxValW, boxWidth) : std::max(vw, boxWidth);
+                    // (the CRT look's arrows only on the row chosen: the others' values at the edge, as a switch's are)
+                    const float nextX = right - arrowWidth, valueX = arrows ? nextX - (crt ? 4 * u : 10 * u) - inner : right - inner;
+                    const float prevX = valueX - (crt ? 4 * u : 10 * u) - arrowWidth;
+                    if (focused && overflows) {
+                        type.DrawMarquee(valueX, ty, inner, look.dot, valueInk, fullSaid, scrollElapsed);
+                    } else {
+                        type.Draw(valueX + (inner - vw) / 2, ty, look.dot, valueInk, said);
+                    }
+                    if (arrows) {
+                        const Color arrowInk = focused ? (crt ? look.onAccent : look.accent) : look.dim;
+                        type.Draw(prevX, ty, look.dot, arrowInk, "<");
+                        type.Draw(nextX, ty, look.dot, arrowInk, ">");
+                    }
+                    valueLeft = prevX;
+                    if (!fixed) {
+                        m_hits.push_back({kHitPrev, i, prevX - 6 * u, y, arrowWidth + 10 * u, h});
+                        m_hits.push_back({kHitNext, i, nextX - 4 * u, y, arrowWidth + 10 * u, h});
+                    }
                 }
             }
         }

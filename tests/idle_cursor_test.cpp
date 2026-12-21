@@ -37,6 +37,14 @@ int main() {
     quick.Woke(10);
     CHECK(quick.Shown(509, false));
     CHECK(!quick.Shown(510, false));
+    // Hidden all the time (the player's Hide the mouse pointer): moving does nothing, the menu still keeps it
+    IdleCursor always(IdleCursor::kHideAfterMs, true);
+    CHECK(!always.Shown(1000, false));
+    always.Woke(2000);
+    CHECK(!always.Shown(2000, false));
+    CHECK(always.Shown(3000, true));
+    CHECK(!always.Shown(3001, false));
+    CHECK(recomp::ParseHidePointer("1") && !recomp::ParseHidePointer("0") && !recomp::ParseHidePointer(nullptr));
 #ifdef RECOMP_IDLE_MOUSE
     // On SDL 3: only the mouse's own events bring the pointer back, never a touch screen's
     recomp::sdl::IdleMouse mouse;
@@ -49,6 +57,13 @@ int main() {
     event.motion.which = 1;
     CHECK(mouse.Event(event));
     CHECK(mouse.Shown());
+    recomp::sdl::IdleMouse hidden(IdleCursor::kHideAfterMs, true);
+    hidden.Frame(false);
+    CHECK(!hidden.Shown());
+    CHECK(hidden.Event(event));
+    CHECK(!hidden.Shown());
+    hidden.Frame(true);
+    CHECK(hidden.Shown());
 #endif
     printf("idle_cursor_test: all as it should be\n");
     return 0;

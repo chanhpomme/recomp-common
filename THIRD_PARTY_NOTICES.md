@@ -69,7 +69,8 @@ is configured and checks its published SHA-256.
   otherwise it is built in statically). **zlib License**. Copyright (C) 1997-2026 Sam Lantinga.
 - **Dear ImGui 1.92.9b:** user interface, compiled into the launcher. **MIT License**.
   Copyright (c) 2014-2026 Omar Cornut.
-- **stb_image 2.34 (its JPEG reader alone):** a cover kept as a JPEG read, to be kept as a PNG; compiled into the
+- **stb_image 2.34 (its JPEG reader alone) and stb_image_write 1.19 (its JPEG writer alone):** a cover kept as a JPEG
+  read, to be kept as a PNG, and Big Picture's videos written and played (`launcher/src/clips.cpp`); compiled into the
   launcher. **Public domain (Unlicense)**, or **MIT License**, at the user's choice. Copyright (c) 2017 Sean Barrett.
 - **Inter 4.1 (Regular and SemiBold):** the font, **compiled into the launcher program**.
   **SIL Open Font License 1.1**. Copyright (c) 2016 The Inter Project Authors.
@@ -101,3 +102,7 @@ and the rest differ).
 
 No game's code, data, text, graphics or keys are in this repository, and none are needed to build,
 test or use it.
+
+### Korean fonts
+
+The launcher embeds [Gowun Dodum](https://github.com/yangheeryu/Gowun-Dodum), copyright 2021 The Gowun Dodum Project Authors. The menu uses the Hangul syllables from [Galmuri7](https://github.com/quiple/galmuri), copyright 2019–2025 Lee Minseo. The rows in `src/hangul.inc` are the seven bitmap rows of each syllable in Galmuri7.bdf, in Unicode order, padded below with zeros. Both fonts use the SIL Open Font License 1.1. See `launcher/GowunDodum-OFL.txt` and `src/Galmuri-OFL.txt`. Distribute both notices with binaries.

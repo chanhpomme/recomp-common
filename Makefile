@@ -25,6 +25,7 @@ test: $(B)/menu_test $(B)/menu_tabs_test $(B)/i18n_test $(B)/c_test $(B)/setting
 	@$(B)/menu_buttons_test
 	@$(B)/menu_buttons_port_test
 	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/video_keys_test && $(B)/video_keys_test; else echo "video_keys_test: skipped (no SDL 3)"; fi
+	@if pkg-config --exists sdl3 2> /dev/null; then $(MAKE) -s $(B)/start_cache_test && $(B)/start_cache_test; else echo "start_cache_test: skipped (no SDL 3)"; fi
 	@$(B)/own_shaders_test
 	@$(B)/own_shaders_test20
 	@$(B)/shader_params_test
@@ -67,6 +68,10 @@ $(B)/pad_players_test: tests/pad_players_test.cpp launcher/src/bindings.h
 $(B)/video_keys_test: tests/video_keys_test.cpp launcher/src/video_keys.h launcher/src/launcher.h src/settings.cpp
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -Ilauncher/src $$(pkg-config --cflags sdl3) -fsanitize=address,undefined tests/video_keys_test.cpp src/settings.cpp -o $@
+# Startup caches for --list-features and ROM checks (launcher/src/start_cache.h)
+$(B)/start_cache_test: tests/start_cache_test.cpp launcher/src/start_cache.h launcher/src/launcher.h
+	@mkdir -p $(B)
+	$(CXX) $(CXXFLAGS) -Ilauncher/src $$(pkg-config --cflags sdl3) -fsanitize=address,undefined tests/start_cache_test.cpp -o $@
 # The launcher's notification chime (launcher/src/chime.cpp; needs SDL 3, no sound device)
 $(B)/chime_test: tests/chime_test.cpp launcher/src/chime.cpp launcher/src/chime.h
 	@mkdir -p $(B)
@@ -116,12 +121,12 @@ $(B)/borderless_sdl2_test: tests/borderless_test.cpp src/borderless.h src/sdl2/s
 $(B)/state_slots_test: tests/state_slots_test.cpp src/state_slots.h src/menu.cpp src/menu.h src/menu_buttons.h src/i18n.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/state_slots_test.cpp src/menu.cpp -o $@
-$(B)/menu_test: tests/menu_test.cpp src/menu.cpp src/menu.h src/text.h src/i18n.h src/i18n_pt_br.h src/i18n_es.h
+$(B)/menu_test: tests/menu_test.cpp src/menu.cpp src/menu.h src/text.h src/i18n.h src/i18n_pt_br.h src/i18n_es.h src/i18n_ko.h src/hangul.inc
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/menu_test.cpp src/menu.cpp -o $@
 
 # The tabbed menu (menu.h's MenuConfig::tabs, menu_layout.h's Tabbed)
-$(B)/menu_tabs_test: tests/menu_tabs_test.cpp src/menu.cpp src/menu.h src/menu_layout.h src/text.h src/i18n.h src/i18n_pt_br.h src/i18n_es.h
+$(B)/menu_tabs_test: tests/menu_tabs_test.cpp src/menu.cpp src/menu.h src/menu_layout.h src/text.h src/i18n.h src/i18n_pt_br.h src/i18n_es.h src/i18n_ko.h src/hangul.inc
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/menu_tabs_test.cpp src/menu.cpp -o $@
 
@@ -160,7 +165,7 @@ $(B)/menu_sdl_test: tests/menu_sdl_test.cpp src/hotkey.h src/menu_sdl.h src/menu
 	$(CXX) $(CXXFLAGS) $$(pkg-config --cflags sdl3) tests/menu_sdl_test.cpp src/menu.cpp $$(pkg-config --libs sdl3) -o $@
 
 # The words in the player's language, and the font's accented letters
-$(B)/i18n_test: tests/i18n_test.cpp src/i18n.h src/i18n_pt_br.h src/i18n_es.h src/text.h
+$(B)/i18n_test: tests/i18n_test.cpp src/i18n.h src/i18n_pt_br.h src/i18n_es.h src/i18n_ko.h src/hangul.inc src/text.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/i18n_test.cpp -o $@
 
@@ -199,16 +204,16 @@ $(B)/folders_test: tests/folders_test.cpp src/folders.h
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/folders_test.cpp -o $@
 
 # A shader preset's parameters, the Shader settings page (shader_params.h)
-$(B)/shader_params_test: tests/shader_params_test.cpp src/shader_params.h src/settings.cpp src/settings.h src/i18n.h src/i18n_es.h src/i18n_pt_br.h
+$(B)/shader_params_test: tests/shader_params_test.cpp src/shader_params.h src/settings.cpp src/settings.h src/i18n.h src/i18n_es.h src/i18n_ko.h src/hangul.inc src/i18n_pt_br.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/shader_params_test.cpp src/settings.cpp -o $@
 
 # The player's own shader presets (own_shaders.h)
-$(B)/own_shaders_test: tests/own_shaders_test.cpp src/own_shaders.h src/folders.h src/settings.cpp src/settings.h src/i18n.h src/i18n_es.h src/i18n_pt_br.h
+$(B)/own_shaders_test: tests/own_shaders_test.cpp src/own_shaders.h src/folders.h src/settings.cpp src/settings.h src/i18n.h src/i18n_es.h src/i18n_ko.h src/hangul.inc src/i18n_pt_br.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -fsanitize=address,undefined tests/own_shaders_test.cpp src/settings.cpp -o $@
 # (and as a port of C++20 has it, where a path's UTF-8 is of char8_t)
-$(B)/own_shaders_test20: tests/own_shaders_test.cpp src/own_shaders.h src/folders.h src/settings.cpp src/settings.h src/i18n.h src/i18n_es.h src/i18n_pt_br.h
+$(B)/own_shaders_test20: tests/own_shaders_test.cpp src/own_shaders.h src/folders.h src/settings.cpp src/settings.h src/i18n.h src/i18n_es.h src/i18n_ko.h src/hangul.inc src/i18n_pt_br.h
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) -std=c++20 tests/own_shaders_test.cpp src/settings.cpp -o $@
 
@@ -224,7 +229,7 @@ $(B)/messages_test: tests/messages_test.cpp launcher/src/messages.cpp launcher/s
 
 # A host with no game: build/shot OUT.ppm [KEYS] [WIDTHxHEIGHT] (examples/shot.cpp)
 example: $(B)/shot
-$(B)/shot: examples/shot.cpp src/menu.cpp src/menu.h src/menu_layout.h src/text.h src/i18n.h src/i18n_pt_br.h src/i18n_es.h
+$(B)/shot: examples/shot.cpp src/menu.cpp src/menu.h src/menu_layout.h src/text.h src/i18n.h src/i18n_pt_br.h src/i18n_es.h src/i18n_ko.h src/hangul.inc
 	@mkdir -p $(B)
 	$(CXX) $(CXXFLAGS) examples/shot.cpp src/menu.cpp -o $@
 
