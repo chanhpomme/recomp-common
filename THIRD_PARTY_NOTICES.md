@@ -102,3 +102,7 @@ and the rest differ).
 
 No game's code, data, text, graphics or keys are in this repository, and none are needed to build,
 test or use it.
+
+### Korean fonts
+
+The launcher embeds [Gowun Dodum](https://github.com/yangheeryu/Gowun-Dodum), copyright 2021 The Gowun Dodum Project Authors. The menu uses the Hangul syllables from [Galmuri7](https://github.com/quiple/galmuri), copyright 2019–2025 Lee Minseo. The rows in `src/hangul.inc` are the seven bitmap rows of each syllable in Galmuri7.bdf, in Unicode order, padded below with zeros. Both fonts use the SIL Open Font License 1.1. See `launcher/GowunDodum-OFL.txt` and `src/Galmuri-OFL.txt`. Distribute both notices with binaries.

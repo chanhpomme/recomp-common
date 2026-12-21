@@ -23,6 +23,10 @@ int main() {
     CHECK(Known("pt-PT") == "pt-BR");
     CHECK(Known("es-MX") == "es");
     CHECK(Known("en_US") == "en");
+    CHECK(Known("ko_KR.UTF-8") == "ko");
+    CHECK(Resolve("auto", {"fr", "ko-KR"}) == "ko");
+    SetLanguage("ko");
+    CHECK(!std::strcmp(Tr("Resume"), "계속하기"));
     CHECK(Known("fr") == "");
     CHECK(Resolve("", {"fr-FR", "es-AR", "en"}) == "es");
     CHECK(Resolve("auto", {"de"}) == "en");
@@ -50,6 +54,11 @@ int main() {
 
     // (the font: a character of several bytes is one character wide; an accented letter is its letter and a mark)
     using namespace recomp::text;
+    CHECK(TextWidth("A한글", 1) == 22);
+    CHECK(SmallTextWidth("A한글", 1) == 20);
+    CHECK(TextLines("한글", 1, 15) == 2);
+    CHECK(TextLines("한글", 1, 16) == 1);
+    CHECK(TextLines("한글", 1, 1) == 2);
     CHECK(TextWidth("ação", 1) == 4 * kCharWidth);
     CHECK(TextLines("É só você", 1, 4 * kCharWidth) == 2); // ("É só", "você": four characters a line)
     const Glyph a = GlyphOf(0xE1), plain = GlyphOf('a'); // á
