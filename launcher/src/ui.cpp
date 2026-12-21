@@ -67,7 +67,13 @@ void add_font(int index, const char* name) {
     config.FontDataOwnedByAtlas = false;
     config.OversampleH = 2;
     config.OversampleV = 2;
-    g_fonts[index] = ImGui::GetIO().Fonts->AddFontFromMemoryTTF(const_cast<char*>(data.data()), static_cast<int>(data.size()), size::kBody, &config);
+    ImFontAtlas* atlas = ImGui::GetIO().Fonts;
+    g_fonts[index] = atlas->AddFontFromMemoryTTF(const_cast<char*>(data.data()), static_cast<int>(data.size()), size::kBody, &config);
+    data = blob("font_korean");
+    if (!data.empty()) {
+        config.MergeMode = true;
+        atlas->AddFontFromMemoryTTF(const_cast<char*>(data.data()), static_cast<int>(data.size()), size::kBody, &config);
+    }
 }
 
 // The ring round whatever the arrow keys or a gamepad are on (nothing while the mouse is in use); `rounding`

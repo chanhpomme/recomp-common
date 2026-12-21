@@ -7,6 +7,10 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 - **Launcher: a settings file it may not look at no longer ends it as it starts** (`launcher/src/app.cpp`): on Android, the
   files an app removed before left behind belong to that app, and asking whether one exists threw.
+- Added Korean to the launcher and in-game menu, including Hangul in both menu layouts.
+  Expanded Brazilian Portuguese and Spanish coverage for the library, controls, online play and settings.
+  Fixed clipping that could leave an incomplete UTF-8 character at the end of a menu label.
+
 - **Launcher: lighter per-frame Library rendering** (`src/settings.h`, `settings.cpp`, `launcher/src/app.h`, `app.cpp`):
   with the launcher drawing every vsync while focused (#197), large collections spent milliseconds per frame re-parsing
   `launcher.ini`, scanning every game for mod relationships, calling `steady_clock::now()` in `Slot::has_program()`, and

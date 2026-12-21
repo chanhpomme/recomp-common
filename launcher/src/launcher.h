@@ -248,6 +248,10 @@ struct Description {
     const char *file_heading = "GAME FILE";   // over its card
     const char *file_intro = "";              // the Game page's first lines
     const char *file_empty = "";              // in the card while none is chosen
+    // Optional descriptions assembled from names and paths. Resolve them when shown, after any language change.
+    std::function<std::string()> file_intro_text, file_empty_text;
+    std::string fileIntro() const { return file_intro_text ? file_intro_text() : file_intro; }
+    std::string fileEmpty() const { return file_empty_text ? file_empty_text() : file_empty; }
     const char *file_not_set_up = "";         // what --play says when none is chosen
     SDL_DialogFileFilter file_filter = {"Game file", "*"};
     const char *file_key = "file";            // its key in launcher.ini, under [game]
