@@ -5,6 +5,13 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a Sound card folder made from a file** (`launcher/src/launcher.h` `FolderChoice::make_button`,
+  `make_argument`, `make_folder`, `make_filter`, `make_detail`; `app.cpp` `choose_make_file`, `folder_make_start`,
+  `folder_make_step`): a folder row (a custom soundtrack's) can have a second button that asks for a file of the
+  player's (a game's CD, say) and starts the game unseen with `make_argument FILE FOLDER`, FOLDER in the game's
+  folder. The row shows each line the game writes while it works (its output kept in `logs/make.log`), and when it
+  ends with 0 the folder becomes the row's choice; otherwise the row says the game's last line, why not. Not on
+  Android. First use: neogecomp's "From a Neo Geo CD…", a game's arranged soundtrack read from the player's disc.
 - **Launcher: lighter per-frame Library rendering** (`src/settings.h`, `settings.cpp`, `launcher/src/app.h`, `app.cpp`):
   with the launcher drawing every vsync while focused (#197), large collections spent milliseconds per frame re-parsing
   `launcher.ini`, scanning every game for mod relationships, calling `steady_clock::now()` in `Slot::has_program()`, and

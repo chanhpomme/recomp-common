@@ -2125,6 +2125,103 @@ void App::set_folder_choice(size_t which, int choice, const std::string& path) {
     prefs_.save();
 }
 
+// A Sound card's folder made from a file of the player's (FolderChoice::make_button): the file asked for first
+void App::choose_make_file(size_t which, int choice) {
+    const launcher::FolderChoice& folder = slots_[which]->about->folders[static_cast<size_t>(choice)];
+    picked_for_ = which;
+    {
+        std::lock_guard<std::mutex> lock(mutex_);
+        picked_make_choice_ = choice;
+    }
+    SDL_ShowOpenFileDialog(
+        [](void* self, const char* const* files, int) {
+            if (files && files[0]) {
+                App* app = static_cast<App*>(self);
+                std::lock_guard<std::mutex> lock(app->mutex_);
+                app->picked_ = files[0];
+                app->picked_folder_ = false;
+                app->picked_make_ = app->picked_make_choice_;
+            }
+            wake();
+        },
+        this, window_, &folder.make_filter, 1, nullptr, false);
+}
+
+// ... then the game started unseen with the folder's make_argument, the file and the folder it is to make
+void App::folder_make_start(size_t which, int choice, const std::string& file) {
+    if (folder_make_.game && folder_make_.game->running()) {
+        return;
+    }
+    Slot& one = *slots_[which];
+    const launcher::FolderChoice& folder = one.about->folders[static_cast<size_t>(choice)];
+    folder_make_ = FolderMake{};
+    folder_make_.which = which;
+    folder_make_.choice = choice;
+    folder_make_.folder = one.folder / std::filesystem::u8path(folder.make_folder);
+    folder_make_.log = one.folder / "logs" / "make.log";
+    Target target;
+    target.about = one.about;
+    target.file_section = one.file_section;
+    target.video_section = one.video_section;
+    target.folder = one.folder;
+    std::error_code error;
+    std::filesystem::create_directories(one.folder / "logs", error);
+    std::filesystem::remove(folder_make_.log, error);
+    std::vector<std::string> arguments = arguments_for(prefs_, target);
+    const auto made = folder_make_.folder.u8string();
+    arguments.insert(arguments.end(), {folder.make_argument, file, std::string(made.begin(), made.end())});
+    auto game = std::make_unique<GameProcess>();
+    std::string message;
+    if (!one.has_program() || !game->start(one.program(), arguments, one.folder, message, folder_make_.log)) {
+        folder_make_.said = message.empty() ? Tr("The game's program isn't there.") : message;
+        folder_make_.failed = true;
+        return;
+    }
+    folder_make_.said = Tr("Reading it…");
+    folder_make_.game = std::move(game);
+}
+
+// Each frame while it runs: its log's last line, read a few times a second; at its end, the folder chosen (0) or why not
+void App::folder_make_step() {
+    FolderMake& make = folder_make_;
+    if (!make.game) {
+        return;
+    }
+    const bool ended = !make.game->running();
+    const uint64_t now = SDL_GetTicks();
+    if (!ended && now - make.looked < 250) {
+        return;
+    }
+    make.looked = now;
+    std::ifstream log(make.log, std::ios::binary);
+    std::string line, last;
+    while (std::getline(log, line)) {
+        if (!line.empty() && line.back() == '\r') {
+            line.pop_back();
+        }
+        if (!line.empty()) {
+            last = line;
+        }
+    }
+    if (!last.empty()) {
+        make.said = last;
+    }
+    if (!ended) {
+        return;
+    }
+    const int code = make.game->exit_code();
+    make.game.reset();
+    if (code == 0) {
+        const auto folder = make.folder.u8string();
+        set_folder_choice(make.which, make.choice, std::string(folder.begin(), folder.end()));
+    } else {
+        make.failed = true;
+        if (last.empty()) {
+            make.said = TrFormat("It could not be made (the game ended with {}).", {std::to_string(code)});
+        }
+    }
+}
+
 void App::use_game_file(size_t which, const std::string& path, bool starting, const launcher::FileCheck* checked) {
     Slot& one = *slots_[which];
     if (one.checking) {
@@ -2905,11 +3002,13 @@ void App::frame() {
     rom_cache_step(false);
     saved_step();
     tool_step();  // (a Tool's job for every game, whichever page shows: tools_card)
+    folder_make_step();  // (a Sound card's folder being made: FolderChoice::make_button)
     covers_step();
     forget_filters();  // (a game set up or left, or launcher.ini changed, since the last frame)
     std::string picked;
     bool picked_folder = false;
     int picked_choice = -1;
+    int picked_make = -1;
     std::vector<FoundBeside> found;
     bool found_ready = false;
     std::vector<FoundBeside> beside;
@@ -2921,6 +3020,8 @@ void App::frame() {
         if (!picked.empty()) {
             picked_choice = picked_choice_;
             picked_choice_ = -1;
+            picked_make = picked_make_;
+            picked_make_ = -1;
         }
         found.swap(found_);
         found_ready = found_ready_;
@@ -2929,7 +3030,9 @@ void App::frame() {
         beside_ready = beside_ready_;
         beside_ready_ = false;
     }
-    if (!picked.empty() && picked_choice >= 0) {
+    if (!picked.empty() && picked_make >= 0) {
+        folder_make_start(picked_for_, picked_make, picked);
+    } else if (!picked.empty() && picked_choice >= 0) {
         set_folder_choice(picked_for_, picked_choice, picked);
     } else if (!picked.empty()) {
         if (picked_folder || picked_for_ == kAnyGame) {
@@ -3861,11 +3964,31 @@ void App::display_cards(size_t which, float width) {
 #else
             const std::string& shown = chosen;
 #endif
-            std::string detail = chosen.empty() ? std::string(folder.detail) : ui::fit_start(shown, Font::Regular, ui::size::kDetail, width - px(300));
+#ifdef __ANDROID__
+            const bool makes = false;  // (the game reads no file the system's picker gives)
+#else
+            const bool makes = folder.make_button != nullptr;
+#endif
+            const bool mine = folder_make_.which == which && folder_make_.choice == static_cast<int>(n);
+            const bool making = mine && folder_make_.game != nullptr;
+            std::string detail = chosen.empty() ? std::string(folder.detail) : ui::fit_start(shown, Font::Regular, ui::size::kDetail, width - px(makes ? 520 : 300));
+            if (makes && chosen.empty() && folder.make_detail) {
+                detail += std::string(" ") + Tr(folder.make_detail);
+            }
+            if (mine && !folder_make_.said.empty()) {
+                detail += "\n" + (folder_make_.failed ? TrFormat("Not made: {}", {folder_make_.said}) : folder_make_.said);
+            }
+            const float make_width = 220.0f;
             ImGui::PushID(static_cast<int>(n));
-            row(width, folder.title, detail.c_str(), chosen.empty() ? 130.0f : 230.0f, 36.0f, [&] {
+            row(width, folder.title, detail.c_str(), (chosen.empty() ? 130.0f : 230.0f) + (makes ? make_width + 10.0f : 0.0f), 36.0f, [&] {
+                if (makes) {
+                    if (ui::button(making ? Tr("Making it…") : Tr(folder.make_button), Kind::Secondary, make_width, !making)) {
+                        choose_make_file(which, static_cast<int>(n));
+                    }
+                    ImGui::SameLine(0.0f, px(10));
+                }
                 if (!chosen.empty()) {
-                    if (ui::button("Clear", Kind::Secondary, 90.0f)) {
+                    if (ui::button("Clear", Kind::Secondary, 90.0f, !making)) {
                         set_folder_choice(which, static_cast<int>(n), "");
                     }
                     ImGui::SameLine(0.0f, px(10));
