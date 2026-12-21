@@ -5,6 +5,8 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a settings file it may not look at no longer ends it as it starts** (`launcher/src/app.cpp`): on Android, the
+  files an app removed before left behind belong to that app, and asking whether one exists threw.
 - Added Korean to the launcher and in-game menu, including Hangul in both menu layouts.
   Expanded Brazilian Portuguese and Spanish coverage for the library, controls, online play and settings.
   Fixed clipping that could leave an incomplete UTF-8 character at the end of a menu label.
