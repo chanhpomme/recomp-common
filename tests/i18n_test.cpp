@@ -18,6 +18,18 @@ static int failures = 0;
 
 int main() {
     using namespace recomp::i18n;
+    // Each built-in catalog should cover the same labels, once each.
+    auto labels = [](const auto &catalog) {
+        std::set<std::string> result;
+        for (const auto &entry : catalog) {
+            CHECK(*entry.translated);
+            CHECK(result.insert(entry.english).second);
+        }
+        return result;
+    };
+    CHECK(labels(kKorean) == labels(kSpanish));
+    CHECK(labels(kKorean) == labels(kPortuguese));
+
     // (the language as the system writes it)
     CHECK(Known("pt_BR.UTF-8") == "pt-BR");
     CHECK(Known("pt-PT") == "pt-BR");
