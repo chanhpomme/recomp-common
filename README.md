@@ -48,9 +48,9 @@ To play a game, download a port; this repository is for people making ports.
   Display, Sound, Online, Training, Modes, Stage, Cheats, Capture), the shoulder buttons or Q/E changing tab, X putting
   an option back to its default, and the mouse on everything. Two looks: one for a window, and one drawn at the board's
   own resolution for a CRT.
-- **In the player's language**: English, Brazilian Portuguese or Spanish, chosen in the launcher (or the system's), in
+- **In the player's language**: English, Brazilian Portuguese, Spanish or Korean, chosen in the launcher (or the system's), in
   the menu and the launcher alike (`i18n.h`). A port adds tables for its own words; a text no table has stays in
-  English. The menu's font has the accented letters.
+  English. The menu font supports accented letters and Hangul.
 
 ![A page of features](docs/menu-page.png)
 
