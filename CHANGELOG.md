@@ -5,6 +5,18 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
 
 ## Unreleased
 
+- **Launcher: a settings file it may not look at no longer ends it as it starts** (`launcher/src/app.cpp`): on Android, the
+  files an app removed before left behind belong to that app, and asking whether one exists threw.
+- Added Korean to the launcher and in-game menu, including Hangul in both menu layouts.
+  Expanded Brazilian Portuguese and Spanish coverage for the library, controls, online play and settings.
+  Fixed clipping that could leave an incomplete UTF-8 character at the end of a menu label.
+
+- **Launcher: lighter per-frame Library rendering** (`src/settings.h`, `settings.cpp`, `launcher/src/app.h`, `app.cpp`):
+  with the launcher drawing every vsync while focused (#197), large collections spent milliseconds per frame re-parsing
+  `launcher.ini`, scanning every game for mod relationships, calling `steady_clock::now()` in `Slot::has_program()`, and
+  emitting clipped tile geometry. `recomp::Ini` now indexes keys for O(1) lookup, `Slot` caches its mod base and
+  children, `has_program()` stamps the clock once per frame, and `library_grid()` skips drawing off-screen tiles while
+  keeping 1-row cover preloading.
 - **Launcher: a Sound card folder made from a file** (`launcher/src/launcher.h` `FolderChoice::make_button`,
   `make_argument`, `make_folder`, `make_filter`, `make_detail`; `app.cpp` `choose_make_file`, `folder_make_start`,
   `folder_make_step`): a folder row (a custom soundtrack's) can have a second button that asks for a file of the
@@ -12,15 +24,6 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   folder. The row shows each line the game writes while it works (its output kept in `logs/make.log`), and when it
   ends with 0 the folder becomes the row's choice; otherwise the row says the game's last line, why not. Not on
   Android. First use: neogecomp's "From a Neo Geo CD…", a game's arranged soundtrack read from the player's disc.
-- Added Korean to the launcher and in-game menu, including Hangul in both menu layouts.
-  Expanded Brazilian Portuguese and Spanish coverage for the library, controls, online play and settings.
-  Fixed clipping that could leave an incomplete UTF-8 character at the end of a menu label.
-- **Launcher: lighter per-frame Library rendering** (`src/settings.h`, `settings.cpp`, `launcher/src/app.h`, `app.cpp`):
-  with the launcher drawing every vsync while focused (#197), large collections spent milliseconds per frame re-parsing
-  `launcher.ini`, scanning every game for mod relationships, calling `steady_clock::now()` in `Slot::has_program()`, and
-  emitting clipped tile geometry. `recomp::Ini` now indexes keys for O(1) lookup, `Slot` caches its mod base and
-  children, `has_program()` stamps the clock once per frame, and `library_grid()` skips drawing off-screen tiles while
-  keeping 1-row cover preloading.
 - **Controllers: a lever read as the left stick** (`launcher/src/bindings.h` `LeftStickAnswer`): an arcade stick in its
   PC or analog mode sends its lever as the left stick, and the Controllers page heard nothing when it was pushed for
   Up, Down, Left or Right, so those never set. Pushed the way the direction waiting goes, it now ends the wait with a
