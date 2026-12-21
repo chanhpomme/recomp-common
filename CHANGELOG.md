@@ -22,6 +22,13 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   emitting clipped tile geometry. `recomp::Ini` now indexes keys for O(1) lookup, `Slot` caches its mod base and
   children, `has_program()` stamps the clock once per frame, and `library_grid()` skips drawing off-screen tiles while
   keeping 1-row cover preloading.
+- **Launcher: a Sound card folder made from a file** (`launcher/src/launcher.h` `FolderChoice::make_button`,
+  `make_argument`, `make_folder`, `make_filter`, `make_detail`; `app.cpp` `choose_make_file`, `folder_make_start`,
+  `folder_make_step`): a folder row (a custom soundtrack's) can have a second button that asks for a file of the
+  player's (a game's CD, say) and starts the game unseen with `make_argument FILE FOLDER`, FOLDER in the game's
+  folder. The row shows each line the game writes while it works (its output kept in `logs/make.log`), and when it
+  ends with 0 the folder becomes the row's choice; otherwise the row says the game's last line, why not. Not on
+  Android. First use: neogecomp's "From a Neo Geo CD…", a game's arranged soundtrack read from the player's disc.
 - **Controllers: a lever read as the left stick** (`launcher/src/bindings.h` `LeftStickAnswer`): an arcade stick in its
   PC or analog mode sends its lever as the left stick, and the Controllers page heard nothing when it was pushed for
   Up, Down, Left or Right, so those never set. Pushed the way the direction waiting goes, it now ends the wait with a
