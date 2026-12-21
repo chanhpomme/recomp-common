@@ -18,11 +18,27 @@ static int failures = 0;
 
 int main() {
     using namespace recomp::i18n;
+    // Each built-in catalog should cover the same labels, once each.
+    auto labels = [](const auto &catalog) {
+        std::set<std::string> result;
+        for (const auto &entry : catalog) {
+            CHECK(*entry.translated);
+            CHECK(result.insert(entry.english).second);
+        }
+        return result;
+    };
+    CHECK(labels(kKorean) == labels(kSpanish));
+    CHECK(labels(kKorean) == labels(kPortuguese));
+
     // (the language as the system writes it)
     CHECK(Known("pt_BR.UTF-8") == "pt-BR");
     CHECK(Known("pt-PT") == "pt-BR");
     CHECK(Known("es-MX") == "es");
     CHECK(Known("en_US") == "en");
+    CHECK(Known("ko_KR.UTF-8") == "ko");
+    CHECK(Resolve("auto", {"fr", "ko-KR"}) == "ko");
+    SetLanguage("ko");
+    CHECK(!std::strcmp(Tr("Resume"), "계속하기"));
     CHECK(Known("fr") == "");
     CHECK(Resolve("", {"fr-FR", "es-AR", "en"}) == "es");
     CHECK(Resolve("auto", {"de"}) == "en");
@@ -50,6 +66,11 @@ int main() {
 
     // (the font: a character of several bytes is one character wide; an accented letter is its letter and a mark)
     using namespace recomp::text;
+    CHECK(TextWidth("A한글", 1) == 22);
+    CHECK(SmallTextWidth("A한글", 1) == 20);
+    CHECK(TextLines("한글", 1, 15) == 2);
+    CHECK(TextLines("한글", 1, 16) == 1);
+    CHECK(TextLines("한글", 1, 1) == 2);
     CHECK(TextWidth("ação", 1) == 4 * kCharWidth);
     CHECK(TextLines("É só você", 1, 4 * kCharWidth) == 2); // ("É só", "você": four characters a line)
     const Glyph a = GlyphOf(0xE1), plain = GlyphOf('a'); // á

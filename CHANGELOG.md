@@ -12,6 +12,9 @@ a minor version. A port's copy only changes when it runs `tools/sync-common.sh`.
   folder. The row shows each line the game writes while it works (its output kept in `logs/make.log`), and when it
   ends with 0 the folder becomes the row's choice; otherwise the row says the game's last line, why not. Not on
   Android. First use: neogecomp's "From a Neo Geo CD…", a game's arranged soundtrack read from the player's disc.
+- Added Korean to the launcher and in-game menu, including Hangul in both menu layouts.
+  Expanded Brazilian Portuguese and Spanish coverage for the library, controls, online play and settings.
+  Fixed clipping that could leave an incomplete UTF-8 character at the end of a menu label.
 - **Launcher: lighter per-frame Library rendering** (`src/settings.h`, `settings.cpp`, `launcher/src/app.h`, `app.cpp`):
   with the launcher drawing every vsync while focused (#197), large collections spent milliseconds per frame re-parsing
   `launcher.ini`, scanning every game for mod relationships, calling `steady_clock::now()` in `Slot::has_program()`, and
